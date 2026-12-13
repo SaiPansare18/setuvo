@@ -89,18 +89,21 @@ export default function Hero() {
             className="hero-cta inline-flex items-center gap-2 rounded-full bg-ember px-8 py-4 font-medium text-ink transition-colors hover:bg-ember-soft"
           >
             List your event
+            <ArrowRight className="w-4 h-4 ml-1" />
           </Link>
           <Link
             href="/events"
             className="hero-cta inline-flex items-center gap-2 rounded-full border border-ink-line px-7 py-3.5 font-medium text-bone transition-colors hover:border-bone-dim"
           >
             Discover events
+            <ArrowRight className="w-4 h-4 ml-1" />
           </Link>
           <Link
             href="/sponsors"
             className="hero-cta inline-flex items-center gap-2 rounded-full border border-ink-line px-7 py-3.5 font-medium text-bone transition-colors hover:border-bone-dim"
           >
             Discover sponsors
+            <ArrowRight className="w-4 h-4 ml-1" />
           </Link>
         </div>
 
