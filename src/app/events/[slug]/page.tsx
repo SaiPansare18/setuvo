@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useMemo, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   MapPin,
@@ -12,15 +12,17 @@ import {
   ArrowLeft,
   Send,
 } from "lucide-react";
-import { demoEvents } from "@/data/demo-events";
-import type { SponsorshipTier } from "@/types";
+import { getEventBySlug } from "@/lib/supabase/queries";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { getMySponsorProfile } from "@/lib/supabase/queries";
+import { saveEnquiry } from "@/lib/requests";
+import type { Event, SponsorshipTier } from "@/types";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/ui/Footer";
 import Reveal from "@/components/animations/Reveal";
 import SmoothScroll from "@/components/animations/SmoothScroll";
 import DaysBadge from "@/components/events/DaysBadge";
 import { formatINR, formatNumber, formatDate } from "@/lib/utils/format";
-import { saveEnquiry } from "@/lib/requests";
 
 function EnquiryForm({
   tiers,
@@ -36,16 +38,76 @@ function EnquiryForm({
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const submit = (e: React.FormEvent) => {
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    supabase.auth.getUser().then(({ data }) => {
+      const user = data.user;
+      if (!user) return;
+      const meta = user.user_metadata || {};
+      if (meta.full_name) setName((n) => n || meta.full_name);
+      if (meta.company) setCompany((c) => c || meta.company);
+      if (user.email) setEmail((e) => e || user.email!);
+      getMySponsorProfile(user.id).then((sp) => {
+        if (sp) {
+          setName((n) => n || user.user_metadata?.full_name || "");
+          setCompany((c) => c || sp.name);
+        }
+      });
+    });
+  }, []);
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = "Your name is required.";
     if (!company.trim()) next.company = "Company is required.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = "Enter a valid email.";
     if (message.trim().length < 10) next.message = "Tell the organizer a bit more (10+ characters).";
     setErrors(next);
-    if (Object.keys(next).length === 0) setSent(true);
+    if (Object.keys(next).length > 0) return;
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setSubmitError("Not connected to the server. Please refresh and try again.");
+      return;
+    }
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) {
+      setSubmitError("Please sign in as a sponsor to send an enquiry.");
+      return;
+    }
+    const sponsorProfile = await getMySponsorProfile(userData.user.id);
+    if (!sponsorProfile) {
+      setSubmitError("No sponsor profile found. Sign up with the sponsor role first.");
+      return;
+    }
+
+    setSending(true);
+    try {
+      await saveEnquiry(
+        event,
+        {
+          eventId: event.id,
+          sponsorName: name.trim(),
+          sponsorEmail: email.trim(),
+          sponsorCompany: company.trim(),
+          tierId,
+          message: message.trim(),
+        },
+        { id: userData.user.id, sponsorId: sponsorProfile.id },
+      );
+      setSent(true);
+    } catch (err) {
+      console.error("Failed to send enquiry:", err);
+      setSubmitError("Could not send your enquiry. Please try again.");
+    } finally {
+      setSending(false);
+    }
   };
 
   if (sent) {
@@ -54,8 +116,11 @@ function EnquiryForm({
         <Check size={32} className="mx-auto text-ember" />
         <p className="font-display mt-4 text-2xl">Enquiry sent.</p>
         <p className="mt-2 text-sm text-bone-dim">
-          The organizer will get back to you at {email}. This demonstration
-          stores enquiries locally — Supabase will persist them once connected.
+          The organizer will get back to you at {email}. Track it in your{" "}
+          <Link href="/requests" className="text-ember-soft underline">
+            requests
+          </Link>
+          .
         </p>
       </div>
     );
@@ -149,13 +214,14 @@ function EnquiryForm({
         </div>
         <button
           type="submit"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ember px-6 py-3.5 font-medium text-ink transition-colors hover:bg-ember-soft"
+          disabled={sending}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ember px-6 py-3.5 font-medium text-ink transition-colors hover:bg-ember-soft disabled:opacity-60"
         >
-          <Send size={16} /> Send enquiry
+          <Send size={16} /> {sending ? "Sending…" : "Send enquiry"}
         </button>
-        <p className="text-center text-xs text-bone-dim">
-          Demo mode — enquiries are validated but not persisted.
-        </p>
+        {submitError && (
+          <p className="text-center text-xs text-rose-400">{submitError}</p>
+        )}
       </div>
     </form>
   );
@@ -185,10 +251,38 @@ function EventDetailContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const event = useMemo(
-    () => demoEvents.find((e) => e.slug === slug),
-    [slug],
-  );
+  const [event, setEvent] = useState<Event | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    getEventBySlug(slug)
+      .then((e) => {
+        if (!cancelled) {
+          setEvent(e);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load event:", err);
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <>
+        <Navbar />
+        <main className="flex flex-1 items-center justify-center pt-24">
+          <div className="h-10 w-10 animate-pulse rounded-full border border-ink-line bg-ink-soft" />
+        </main>
+        <Footer />
+      </>
+    );
+  }
 
   if (!event) {
     return (

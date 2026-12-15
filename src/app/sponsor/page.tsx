@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Filter, Target, Clock, ShieldCheck, ArrowUpRight } from "lucide-react";
 import Navbar from "@/components/navigation/Navbar";
@@ -8,9 +8,9 @@ import Footer from "@/components/ui/Footer";
 import Reveal from "@/components/animations/Reveal";
 import SmoothScroll from "@/components/animations/SmoothScroll";
 import EventCard from "@/components/events/EventCard";
-import { demoEvents } from "@/data/demo-events";
+import { getEvents } from "@/lib/supabase/queries";
 import { formatINR } from "@/lib/utils/format";
-import type { EventCategory } from "@/types";
+import type { Event, EventCategory } from "@/types";
 
 const CATEGORIES: EventCategory[] = [
   "music",
@@ -47,9 +47,28 @@ const PILLARS = [
 export default function SponsorPage() {
   const [category, setCategory] = useState<EventCategory | "all">("all");
   const [maxBudget, setMaxBudget] = useState<number | "">("");
+  const [events, setEvents] = useState<Event[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getEvents()
+      .then((rows) => {
+        setEvents(rows);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Failed to load events:", err);
+        setLoading(false);
+      });
+  }, []);
+
+  const minTierPrice = useMemo(() => {
+    const prices = events.flatMap((e) => e.tiers.map((t) => t.price)).filter((p) => p > 0);
+    return prices.length ? Math.min(...prices) : 0;
+  }, [events]);
 
   const matches = useMemo(() => {
-    return demoEvents
+    return events
       .filter((e) => e.status === "live")
       .filter((e) => category === "all" || e.category === category)
       .filter((e) => {
@@ -57,7 +76,7 @@ export default function SponsorPage() {
         return e.tiers.some((t) => t.price <= maxBudget && t.slotsTaken < t.slots);
       })
       .sort((a, b) => b.audience - a.audience);
-  }, [category, maxBudget]);
+  }, [events, category, maxBudget]);
 
   return (
     <>
@@ -152,7 +171,11 @@ export default function SponsorPage() {
               </div>
             </div>
 
-            {matches.length === 0 ? (
+            {loading ? (
+              <div className="mt-16 rounded-2xl border border-dashed border-ink-line p-16 text-center">
+                <p className="font-display text-2xl">Loading opportunities…</p>
+              </div>
+            ) : matches.length === 0 ? (
               <div className="mt-16 rounded-2xl border border-dashed border-ink-line p-16 text-center">
                 <p className="font-display text-2xl">Nothing matches yet.</p>
                 <p className="mt-2 text-sm text-bone-dim">
@@ -176,13 +199,9 @@ export default function SponsorPage() {
                 </p>
                 <p className="mt-2 max-w-xl text-sm text-bone-dim">
                   Create a sponsor account to save shortlists and track
-                  enquiries across events. Tiers start as low as{" "}
-                  {formatINR(
-                    Math.min(
-                      ...demoEvents.flatMap((e) => e.tiers.map((t) => t.price))
-                    )
-                  )}
-                  .
+                  enquiries across events.
+                  {minTierPrice > 0 &&
+                    ` Tiers start as low as ${formatINR(minTierPrice)}.`}
                 </p>
               </div>
               <Link

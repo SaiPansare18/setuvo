@@ -1,10 +1,18 @@
-import { Suspense } from "react";
+"use client";
+
+import { Suspense, useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { MapPin, Users, CalendarDays, ArrowUpRight } from "lucide-react";
+import { MapPin, Users, CalendarDays, ArrowUpRight, Heart } from "lucide-react";
 import type { Event, EventCategory } from "@/types";
 import { formatINR, formatNumber, formatDate } from "@/lib/utils/format";
 import Reveal from "@/components/animations/Reveal";
 import DaysBadge from "@/components/events/DaysBadge";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import {
+  addToShortlist,
+  removeFromShortlist,
+  getShortlistedEventIds,
+} from "@/lib/supabase/queries";
 
 const CATEGORY_STYLES: Record<EventCategory, string> = {
   music: "bg-ember/15 text-ember-soft border-ember/30",
@@ -16,6 +24,42 @@ const CATEGORY_STYLES: Record<EventCategory, string> = {
 };
 
 export default function EventCard({ event, index = 0 }: { event: Event; index?: number }) {
+  const [shortlisted, setShortlisted] = useState(false);
+  const [loadingShortlist, setLoadingShortlist] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    (async () => {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) return;
+      const ids = await getShortlistedEventIds(userData.user.id);
+      if (!cancelled) setShortlisted(ids.has(event.id));
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [event.id]);
+
+  const toggleShortlist = useCallback(async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) return;
+
+    setLoadingShortlist(true);
+    try {
+      if (shortlisted) {
+        await removeFromShortlist(userData.user.id, event.id);
+      } else {
+        await addToShortlist(userData.user.id, event.id);
+      }
+      setShortlisted(!shortlisted);
+    } finally {
+      setLoadingShortlist(false);
+    }
+  }, [shortlisted, event.id]);
   const raised = Math.min(100, Math.round((event.fundingRaised / event.fundingGoal) * 100));
 
   return (
@@ -30,11 +74,28 @@ export default function EventCard({ event, index = 0 }: { event: Event; index?: 
           >
             {event.category}
           </span>
-          <span className="text-xs text-bone-dim">
-            <Suspense fallback={formatDate(event.date)}>
-              <DaysBadge date={event.date} />
-            </Suspense>
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-bone-dim">
+              <Suspense fallback={formatDate(event.date)}>
+                <DaysBadge date={event.date} />
+              </Suspense>
+            </span>
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                toggleShortlist();
+              }}
+              disabled={loadingShortlist}
+              aria-label={shortlisted ? "Remove from shortlist" : "Add to shortlist"}
+              className={`rounded-full border p-2 transition-colors ${
+                shortlisted
+                  ? "border-ember bg-ember/15 text-ember"
+                  : "border-ink-line text-bone-dim hover:border-bone-dim hover:text-bone"
+              }`}
+            >
+              <Heart size={14} fill={shortlisted ? "currentColor" : "none"} />
+            </button>
+          </div>
         </div>
 
         <h3 className="font-display mt-5 text-2xl leading-snug group-hover:text-ember-soft transition-colors">
