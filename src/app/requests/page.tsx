@@ -154,8 +154,20 @@ function RequestsContent() {
   const [direction, setDirection] = useState<DirectionFilter>("all");
 
   useEffect(() => {
-    setRequests(getRequests());
-    setLoaded(true);
+    let cancelled = false;
+    getRequests()
+      .then((rows) => {
+        if (!cancelled) {
+          setRequests(rows);
+          setLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filtered = useMemo(() => {
@@ -180,9 +192,22 @@ function RequestsContent() {
     return c;
   }, [requests]);
 
-  const handleStatus = (id: string, status: RequestStatus) => {
-    updateRequestStatus(id, status);
-    setRequests(getRequests());
+  const handleStatus = async (id: string, status: RequestStatus) => {
+    setRequests((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, status } : r)),
+    );
+    try {
+      await updateRequestStatus(id, status);
+    } catch {
+      // revert on failure
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? { ...r, status: requests.find((x) => x.id === id)!.status }
+            : r,
+        ),
+      );
+    }
   };
 
   return (

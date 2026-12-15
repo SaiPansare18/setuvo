@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useMemo, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -12,13 +12,14 @@ import {
   Wallet,
   CircleCheck,
 } from "lucide-react";
-import { demoSponsors } from "@/data/demo-sponsors";
-import type { SponsorOpportunity } from "@/types";
+import type { Sponsor, SponsorOpportunity } from "@/types";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/ui/Footer";
 import Reveal from "@/components/animations/Reveal";
 import SmoothScroll from "@/components/animations/SmoothScroll";
 import { saveRequest } from "@/lib/requests";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { getSponsorBySlug } from "@/lib/supabase/queries";
 import { formatNumber } from "@/lib/utils/format";
 
 function ProposalForm({
@@ -38,9 +39,12 @@ function ProposalForm({
   const [proposedAmount, setProposedAmount] = useState("");
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [sending, setSending] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError("");
     const next: Record<string, string> = {};
     if (!organizerName.trim()) next.organizerName = "Your name is required.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(organizerEmail))
@@ -60,20 +64,42 @@ function ProposalForm({
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    saveRequest({
-      sponsorId: sponsor.id,
-      sponsorName: sponsor.name,
-      organizerName: organizerName.trim(),
-      organizerEmail: organizerEmail.trim(),
-      eventName: eventName.trim(),
-      eventCity: eventCity.trim(),
-      eventDate,
-      expectedAudience: audience,
-      requirements: requirements.trim(),
-      proposedAmount: amount,
-      message: message.trim(),
-    });
-    onDone();
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setSubmitError("Not connected to the server. Please refresh and try again.");
+      return;
+    }
+    setSending(true);
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) {
+        setSubmitError("Please sign in to send a sponsorship request.");
+        return;
+      }
+      await saveRequest(
+        {
+          sponsorId: sponsor.id,
+          sponsorName: sponsor.name,
+          organizerName: organizerName.trim(),
+          organizerEmail: organizerEmail.trim(),
+          eventName: eventName.trim(),
+          eventCity: eventCity.trim(),
+          eventDate,
+          expectedAudience: audience,
+          requirements: requirements.trim(),
+          proposedAmount: amount,
+          message: message.trim(),
+        },
+        userData.user.id,
+      );
+      onDone();
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Could not send the request. Please try again.",
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   const field =
@@ -221,12 +247,18 @@ function ProposalForm({
 
         <button
           type="submit"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ember px-6 py-3.5 font-medium text-ink transition-colors hover:bg-ember-soft"
+          disabled={sending}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ember px-6 py-3.5 font-medium text-ink transition-colors hover:bg-ember-soft disabled:opacity-50"
         >
-          <Send size={16} /> Send sponsorship request
+          <Send size={16} /> {sending ? "Sending..." : "Send sponsorship request"}
         </button>
+        {submitError && (
+          <p className="mt-2 text-center text-xs text-rose-400">
+            {submitError}
+          </p>
+        )}
         <p className="text-center text-xs text-bone-dim">
-          Demo mode — requests are stored locally on this device.
+          Requests are sent directly to organizers through our platform.
         </p>
       </div>
     </form>
@@ -280,11 +312,24 @@ function SponsorProfileContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const sponsor = useMemo(
-    () => demoSponsors.find((s) => s.slug === slug),
-    [slug],
-  );
+  const [sponsor, setSponsor] = useState<Sponsor | null>(null);
+  const [loading, setLoading] = useState(true);
   const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    getSponsorBySlug(slug).then((s) => {
+      setSponsor(s);
+      setLoading(false);
+    });
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="h-10 w-10 animate-pulse rounded-full border border-ink-line bg-ink-soft" />
+      </div>
+    );
+  }
 
   if (!sponsor) {
     return (
