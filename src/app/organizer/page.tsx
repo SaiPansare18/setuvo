@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Megaphone,
   Inbox,
@@ -12,6 +13,8 @@ import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/ui/Footer";
 import Reveal from "@/components/animations/Reveal";
 import SmoothScroll from "@/components/animations/SmoothScroll";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { createEvent, createTier } from "@/lib/supabase/queries";
 import type { EventCategory, OrganizeIntakeInput } from "@/types";
 
 const CATEGORIES: EventCategory[] = [
@@ -56,12 +59,56 @@ function IntakeForm() {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [user, setUser] = useState<{ id: string; email: string; fullName: string } | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setAuthChecked(true);
+      return;
+    }
+
+    // Check initial session
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) {
+        setUser({
+          id: data.user.id,
+          email: data.user.email || "",
+          fullName: data.user.user_metadata?.full_name || "",
+        });
+      }
+      setAuthChecked(true);
+    });
+
+    // Listen for auth state changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+        if (session?.user) {
+          setUser({
+            id: session.user.id,
+            email: session.user.email || "",
+            fullName: session.user.user_metadata?.full_name || "",
+          });
+        }
+        setAuthChecked(true);
+      } else if (event === "SIGNED_OUT") {
+        setUser(null);
+        setAuthChecked(true);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   const set = (key: keyof OrganizeIntakeInput, value: string | number) =>
     setForm((f) => ({ ...f, [key]: value }));
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
     const next: Record<string, string> = {};
     if (!form.organizerName.trim()) next.organizerName = "Required.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.organizerEmail))
@@ -73,17 +120,82 @@ function IntakeForm() {
     if (form.audience <= 0) next.audience = "Estimate your audience.";
     if (form.fundingGoal <= 0) next.fundingGoal = "Set a goal.";
     setErrors(next);
-    if (Object.keys(next).length === 0) setSent(true);
+    if (Object.keys(next).length > 0) return;
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setSubmitError("Not connected to the server. Please refresh and try again.");
+      return;
+    }
+    if (!user) {
+      setSubmitError("Please sign in with an organizer account to list your event.");
+      return;
+    }
+
+    setSending(true);
+    try {
+      const baseSlug = form.eventName
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      const slug = `${baseSlug || "event"}-${Date.now().toString(36)}`;
+
+      const event = await createEvent({
+        slug,
+        title: form.eventName.trim(),
+        organizer_id: user.id,
+        category: form.category,
+        city: form.city.trim(),
+        venue: form.organization.trim(),
+        date: form.date,
+        audience: form.audience,
+        description: form.message.trim() || `${form.eventName} in ${form.city}.`,
+        funding_goal: form.fundingGoal,
+        funding_raised: 0,
+        tags: [],
+      });
+      if (!event) throw new Error("Event creation returned nothing");
+
+      const tierName = "Title Sponsorship";
+      await createTier({
+        event_id: event.id,
+        name: tierName,
+        price: Math.max(1, Math.round(form.fundingGoal)),
+        perks: [
+          "Event titled as presenting partner (Title sponsor)",
+          `Brand on all ${form.eventName} banners, posters and digital promos`,
+          "Stage shout-outs and on-ground activation space",
+          "First right of refusal for the next edition",
+        ],
+        slots: 1,
+      });
+
+      setSent(true);
+    } catch (err) {
+      console.error("Failed to create event:", err);
+      setSubmitError(
+        err instanceof Error
+          ? `Could not publish your event: ${err.message}`
+          : "Could not publish your event. Please try again.",
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   if (sent) {
     return (
       <div className="rounded-2xl border border-ember/40 bg-ember/10 p-8 text-center">
         <Check size={32} className="mx-auto text-ember" />
-        <p className="font-display mt-4 text-2xl">Intake received.</p>
+        <p className="font-display mt-4 text-2xl">Event published.</p>
         <p className="mt-2 text-sm text-bone-dim">
-          {form.eventName} is queued for review. In the live build, Supabase
-          stores this and your listing goes up after verification.
+          {form.eventName} is live on the events page with a title sponsorship
+          tier at your funding goal. Manage it from{" "}
+          <Link href="/dashboard/organizer" className="text-ember-soft underline">
+            your dashboard
+          </Link>
+          .
         </p>
       </div>
     );
@@ -169,13 +281,19 @@ function IntakeForm() {
             onChange={(e) => set("message", e.target.value)}
             placeholder="What makes this event worth standing behind?" />
         </div>
-        <button type="submit"
-          className="sm:col-span-2 inline-flex items-center justify-center gap-2 rounded-full bg-ember px-6 py-3.5 font-medium text-ink transition-colors hover:bg-ember-soft">
-          Submit for review <ArrowRight size={16} />
+        <button type="submit" disabled={sending}
+          className="sm:col-span-2 inline-flex items-center justify-center gap-2 rounded-full bg-ember px-6 py-3.5 font-medium text-ink transition-colors hover:bg-ember-soft disabled:opacity-60">
+          {sending ? "Publishing…" : "Submit for review"} <ArrowRight size={16} />
         </button>
-        <p className="sm:col-span-2 text-center text-xs text-bone-dim">
-          Demo mode — submissions are validated but not persisted.
-        </p>
+        {submitError && (
+          <p className="sm:col-span-2 text-center text-xs text-rose-400">{submitError}</p>
+        )}
+        {authChecked && !user && (
+          <p className="sm:col-span-2 text-center text-xs text-bone-dim">
+            <Link href="/auth" className="text-ember-soft underline">Sign in</Link>{" "}
+            with an organizer account to publish — submissions require it.
+          </p>
+        )}
       </div>
     </form>
   );

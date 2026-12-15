@@ -118,6 +118,7 @@ export interface OrganizerProposalInput {
   sponsorName: string;
   organizerName: string;
   organizerEmail: string;
+  eventId?: string;
   eventName: string;
   eventCity: string;
   eventDate: string;

@@ -1,5 +1,6 @@
 "use client";
 
+import { getSupabaseClient } from "./supabase/client";
 import type {
   EnquiryInput,
   OrganizerProposalInput,
@@ -7,156 +8,132 @@ import type {
   SponsorshipRequest,
 } from "@/types";
 
-const STORAGE_KEY = "setuvo.requests.v1";
-
-function seedRequests(): SponsorshipRequest[] {
-  const now = Date.now();
-  const daysAgo = (d: number) =>
-    new Date(now - d * 24 * 60 * 60 * 1000).toISOString();
-
-  return [
-    {
-      id: "req-101",
-      direction: "sponsor_to_organizer",
-      initiatorRole: "sponsor",
-      initiatorName: "Aarav Mehta",
-      initiatorEmail: "aarav@pulsefit.in",
-      sponsorId: "",
-      sponsorName: "PulseFit Active",
-      eventId: "evt-003",
-      eventName: "Monsoon Music Trail",
-      organizerName: "Trailhead Experiences",
-      tierName: "Chill Zone Partner",
-      message:
-        "We'd love to set up the branded recovery lounge with sampling at the riverside venue. Can we discuss activation details?",
-      status: "in_discussion",
-      createdAt: daysAgo(6),
-    },
-    {
-      id: "req-102",
-      direction: "sponsor_to_organizer",
-      initiatorRole: "sponsor",
-      initiatorName: "Nikhil Rao",
-      initiatorEmail: "nikhil@cloudstack.dev",
-      sponsorId: "",
-      sponsorName: "CloudStack Labs",
-      eventId: "evt-002",
-      eventName: "DevPulse — 36 Hour Hackathon",
-      organizerName: "Pulse Tech Community",
-      tierName: "Track Sponsor",
-      message:
-        "Interested in owning the AI track with mentor placement and branded prizes.",
-      status: "pending",
-      createdAt: daysAgo(2),
-    },
-    {
-      id: "req-103",
-      direction: "sponsor_to_organizer",
-      initiatorRole: "sponsor",
-      initiatorName: "Meera Kulkarni",
-      initiatorEmail: "meera@brewco.in",
-      sponsorId: "",
-      sponsorName: "BrewCo Specialty",
-      eventId: "evt-010",
-      eventName: "Brew & Story Fest",
-      organizerName: "Third Space Media",
-      tierName: "Brew Partner",
-      message: "Requesting the brew bar naming slot for our single-origin line.",
-      status: "accepted",
-      createdAt: daysAgo(14),
-    },
-    {
-      id: "req-201",
-      direction: "organizer_to_sponsor",
-      initiatorRole: "organizer",
-      initiatorName: "Dhruv Group of Institutions",
-      initiatorEmail: "sponsorships@dhruv.edu.in",
-      sponsorId: "spn_redbull",
-      sponsorName: "Red Bull",
-      eventId: "evt-001",
-      eventName: "Dhruv Night Fest 2026",
-      organizerName: "Dhruv Group of Institutions",
-      requirements: "Street dance battle arena with judging panel and DJ console",
-      proposedAmount: 500000,
-      message:
-        "Our fest draws 12,000+ students over three days. We'd love Red Bull to power our dance arena with the Wings Team.",
-      status: "pending",
-      createdAt: daysAgo(1),
-    },
-  ];
+// Row type kept local; queries.ts owns the canonical mapping but this module
+// is imported by pages that insert + read requests directly.
+interface RequestRow {
+  id: string;
+  direction: "organizer_to_sponsor" | "sponsor_to_organizer";
+  initiator_role?: "organizer" | "sponsor" | null;
+  initiator_name: string;
+  initiator_email: string;
+  sponsor_id: string | null;
+  sponsor_name: string;
+  event_id: string | null;
+  event_name: string;
+  organizer_name: string;
+  proposed_amount: number | null;
+  requirements: string | null;
+  tier_name: string | null;
+  message: string;
+  status: RequestStatus;
+  created_at: string;
 }
 
-export function getRequests(): SponsorshipRequest[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const seeded = seedRequests();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
-    }
-    return JSON.parse(raw) as SponsorshipRequest[];
-  } catch {
-    return seedRequests();
-  }
-}
-
-function persist(requests: SponsorshipRequest[]) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(requests));
-}
-
-export function saveRequest(input: OrganizerProposalInput): SponsorshipRequest {
-  const request: SponsorshipRequest = {
-    id: `req-${Date.now()}`,
-    direction: "organizer_to_sponsor",
-    initiatorRole: "organizer",
-    initiatorName: input.organizerName,
-    initiatorEmail: input.organizerEmail,
-    sponsorId: input.sponsorId,
-    sponsorName: input.sponsorName,
-    eventId: undefined,
-    eventName: input.eventName,
-    organizerName: input.organizerName,
-    proposedAmount: input.proposedAmount,
-    requirements: input.requirements,
-    message: input.message,
-    status: "pending",
-    createdAt: new Date().toISOString(),
+function toRequest(r: RequestRow): SponsorshipRequest {
+  return {
+    id: r.id,
+    direction: r.direction,
+    initiatorRole:
+      r.initiator_role || (r.direction === "organizer_to_sponsor" ? "organizer" : "sponsor"),
+    initiatorName: r.initiator_name,
+    initiatorEmail: r.initiator_email,
+    sponsorId: r.sponsor_id ?? "",
+    sponsorName: r.sponsor_name,
+    eventId: r.event_id ?? undefined,
+    eventName: r.event_name,
+    organizerName: r.organizer_name,
+    proposedAmount: r.proposed_amount ?? undefined,
+    requirements: r.requirements ?? undefined,
+    tierName: r.tier_name ?? undefined,
+    message: r.message,
+    status: r.status,
+    createdAt: r.created_at,
   };
-  persist([request, ...getRequests()]);
-  return request;
 }
 
-export function saveEnquiry(
+export async function getRequests(): Promise<SponsorshipRequest[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("sponsorship_requests")
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) return [];
+  return ((data || []) as RequestRow[]).map(toRequest);
+}
+
+// Organizer reaches out to a sponsor. Requires an authenticated user —
+// RLS only allows inserting rows where initiator_id = auth.uid().
+export async function saveRequest(
+  input: OrganizerProposalInput,
+  initiatorId: string,
+): Promise<SponsorshipRequest | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("sponsorship_requests")
+    .insert({
+      direction: "organizer_to_sponsor",
+      initiator_role: "organizer",
+      initiator_id: initiatorId,
+      initiator_name: input.organizerName,
+      initiator_email: input.organizerEmail,
+      sponsor_id: input.sponsorId,
+      sponsor_name: input.sponsorName,
+      event_id: input.eventId,
+      event_name: input.eventName,
+      organizer_name: input.organizerName,
+      proposed_amount: input.proposedAmount,
+      requirements: input.requirements,
+      message: input.message,
+      status: "pending",
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return toRequest(data as RequestRow);
+}
+
+// Sponsor enquiry from an event detail page. Requires an authenticated user
+// with a sponsor profile (RLS: sponsor_id must be the user's own sponsor row).
+export async function saveEnquiry(
   event: { id: string; title: string; organizer: string },
   input: EnquiryInput,
-): SponsorshipRequest {
-  const request: SponsorshipRequest = {
-    id: `req-${Date.now()}`,
-    direction: "sponsor_to_organizer",
-    initiatorRole: "sponsor",
-    initiatorName: input.sponsorName,
-    initiatorEmail: input.sponsorEmail,
-    sponsorId: "",
-    sponsorName: input.sponsorCompany,
-    eventId: event.id,
-    eventName: event.title,
-    organizerName: event.organizer,
-    tierName: input.tierId,
-    message: input.message,
-    status: "pending",
-    createdAt: new Date().toISOString(),
-  };
-  persist([request, ...getRequests()]);
-  return request;
+  initiator: { id: string; sponsorId: string },
+): Promise<SponsorshipRequest | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("sponsorship_requests")
+    .insert({
+      direction: "sponsor_to_organizer",
+      initiator_role: "sponsor",
+      initiator_id: initiator.id,
+      initiator_name: input.sponsorName,
+      initiator_email: input.sponsorEmail,
+      sponsor_id: initiator.sponsorId,
+      sponsor_name: input.sponsorCompany,
+      event_id: event.id,
+      event_name: event.title,
+      organizer_name: event.organizer,
+      tier_name: input.tierId || undefined,
+      message: input.message,
+      status: "pending",
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return toRequest(data as RequestRow);
 }
 
-export function updateRequestStatus(id: string, status: RequestStatus) {
-  const requests = getRequests().map((r) =>
-    r.id === id ? { ...r, status } : r,
-  );
-  persist(requests);
+export async function updateRequestStatus(id: string, status: RequestStatus): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  const { error } = await supabase
+    .from("sponsorship_requests")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
 }
 
 export function formatAmount(amount?: number): string {
