@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState, Suspense } from "react";
+import { useEffect, useMemo, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal } from "lucide-react";
-import { demoEvents } from "@/data/demo-events";
-import type { EventCategory } from "@/types";
+import { getEvents } from "@/lib/supabase/queries";
+import type { Event, EventCategory } from "@/types";
 import EventCard from "@/components/events/EventCard";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/ui/Footer";
@@ -35,10 +35,26 @@ function EventsContent() {
     (params.get("category") as EventCategory) || "all",
   );
   const [sort, setSort] = useState<SortKey>("soon");
+  const [events, setEvents] = useState<Event[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getEvents()
+      .then((rows) => {
+        setEvents(rows);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Failed to load events:", err);
+        setError("Could not load events. Check your connection and refresh.");
+        setLoading(false);
+      });
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let list = demoEvents.filter((e) => {
+    let list = events.filter((e) => {
       if (category !== "all" && e.category !== category) return false;
       if (!q) return true;
       return (
@@ -58,7 +74,7 @@ function EventsContent() {
     });
 
     return list;
-  }, [query, category, sort]);
+  }, [events, query, category, sort]);
 
   return (
     <main className="flex-1 pt-28">
@@ -70,8 +86,8 @@ function EventsContent() {
           Events open for sponsorship.
         </h1>
         <p className="mt-4 max-w-xl text-bone-dim">
-          {demoEvents.length} live listings across India. Filter by what your
-          brand actually fits.
+          {loading ? "Loading live listings…" : `${events.length} live listings across India. Filter by what your
+          brand actually fits.`}
         </p>
 
         <div className="mt-12 flex flex-col gap-4 lg:flex-row lg:items-center">
@@ -121,7 +137,16 @@ function EventsContent() {
           ))}
         </div>
 
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div className="mt-20 rounded-2xl border border-dashed border-ink-line py-20 text-center">
+            <p className="font-display text-2xl">Loading events…</p>
+          </div>
+        ) : error ? (
+          <div className="mt-20 rounded-2xl border border-dashed border-ink-line py-20 text-center">
+            <p className="font-display text-2xl">Something went wrong.</p>
+            <p className="mt-2 text-sm text-bone-dim">{error}</p>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="mt-20 rounded-2xl border border-dashed border-ink-line py-20 text-center">
             <p className="font-display text-2xl">Nothing matches that yet.</p>
             <p className="mt-2 text-sm text-bone-dim">
