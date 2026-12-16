@@ -128,7 +128,7 @@ export default function AuthCard() {
         </p>
         <p className="mt-2 text-sm text-bone-dim">
           {mode === "signup"
-            ? "In the live build, Supabase sends a confirmation email before your account activates."
+            ? "Please check your email and verify your account to get started."
             : "Redirecting to your dashboard would happen here."}
         </p>
         <button
