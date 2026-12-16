@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { demoEvents } from "@/data/demo-events";
 import EventCard from "@/components/events/EventCard";
+import EmptyEventCard from "@/components/events/EmptyEventCard";
 import Reveal from "@/components/animations/Reveal";
 
 export default function FeaturedEvents() {
-  const featured = demoEvents.slice(0, 6);
+  // We'll show empty placeholder cards since there are no live listings yet
+  const hasEvents = false;
 
   return (
     <section className="py-24">
@@ -34,8 +35,8 @@ export default function FeaturedEvents() {
         </Reveal>
 
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((e, i) => (
-            <EventCard key={e.id} event={e} index={i} />
+          {[1, 2, 3].map((_, i) => (
+            <EmptyEventCard key={i} index={i} />
           ))}
         </div>
       </div>
