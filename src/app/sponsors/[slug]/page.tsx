@@ -1,5 +1,3 @@
-"use client";
-
 import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -18,9 +16,9 @@ import Footer from "@/components/ui/Footer";
 import Reveal from "@/components/animations/Reveal";
 import SmoothScroll from "@/components/animations/SmoothScroll";
 import { saveRequest } from "@/lib/requests";
-import { getSupabaseClient } from "@/lib/supabase/client";
 import { getSponsorBySlug } from "@/lib/supabase/queries";
 import { formatNumber } from "@/lib/utils/format";
+import { useAuth } from "@/lib/supabase/auth-context";
 
 function ProposalForm({
   sponsor,
@@ -41,6 +39,7 @@ function ProposalForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const { user } = useAuth();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,18 +63,13 @@ function ProposalForm({
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      setSubmitError("Not connected to the server. Please refresh and try again.");
+    if (!user) {
+      setSubmitError("Please sign in to send a sponsorship request.");
       return;
     }
+
     setSending(true);
     try {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
-      if (userError || !userData.user) {
-        setSubmitError("Please sign in to send a sponsorship request.");
-        return;
-      }
       await saveRequest(
         {
           sponsorId: sponsor.id,
@@ -90,7 +84,7 @@ function ProposalForm({
           proposedAmount: amount,
           message: message.trim(),
         },
-        userData.user.id,
+        user.id,
       );
       onDone();
     } catch (err) {
@@ -312,6 +306,7 @@ function SponsorProfileContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
+  const { role } = useAuth();
   const [sponsor, setSponsor] = useState<Sponsor | null>(null);
   const [loading, setLoading] = useState(true);
   const [sent, setSent] = useState(false);
@@ -464,7 +459,23 @@ function SponsorProfileContent({
             </div>
 
             <div className="lg:sticky lg:top-24 lg:self-start">
-              {sent ? (
+              {role && role !== "organizer" ? (
+                <div className="rounded-2xl border border-dashed border-ink-line p-8 text-center">
+                  <p className="font-display text-xl">
+                    Organizers only.
+                  </p>
+                  <p className="mt-2 text-sm text-bone-dim">
+                    Sign in as an organizer to send {sponsor.name} a
+                    sponsorship request.
+                  </p>
+                  <Link
+                    href="/auth"
+                    className="mt-6 inline-block rounded-full bg-ember px-6 py-2.5 text-sm text-ink transition-colors hover:bg-ember-soft"
+                  >
+                    Sign in
+                  </Link>
+                </div>
+              ) : sent ? (
                 <ProposalSuccess onReset={() => setSent(false)} />
               ) : (
                 <ProposalForm

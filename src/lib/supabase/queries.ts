@@ -219,6 +219,39 @@ export async function getTiersByEvent(eventId: string): Promise<SponsorshipTier[
   return ((data || []) as TierRow[]).map(toTier);
 }
 
+export type UserRole = "organizer" | "sponsor";
+
+export async function fetchMyRole(userId: string): Promise<UserRole | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return (data.role as UserRole) || null;
+}
+
+export async function createUserProfile(
+  userId: string,
+  fullName: string,
+  role: "organizer" | "sponsor"
+): Promise<boolean> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return false;
+  const { error } = await supabase.from("profiles").insert({
+    id: userId,
+    full_name: fullName,
+    role,
+  });
+  if (error) {
+    console.error("Failed to create profile:", error);
+    return false;
+  }
+  return true;
+}
+
 export interface CreateEventInput {
   slug: string;
   title: string;
@@ -238,13 +271,19 @@ export interface CreateEventInput {
 
 export async function createEvent(input: CreateEventInput): Promise<Event | null> {
   const supabase = getSupabaseClient();
-  if (!supabase) return null;
+  if (!supabase) {
+    console.error("Supabase client not initialized - check env vars");
+    return null;
+  }
   const { data, error } = await supabase
     .from("events")
     .insert(input)
     .select(EVENT_SELECT)
     .single();
-  if (error) throw error;
+  if (error) {
+    console.error("Supabase createEvent error:", error);
+    throw error;
+  }
   return toEvent(data as EventRow);
 }
 

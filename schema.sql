@@ -111,34 +111,73 @@ alter table sponsor_shortlists enable row level security;
 
 -- RLS Policies
 
--- Profiles: read own profile, create own profile (on signup), update own
+-- Profiles: read own profile, create own profile (on signup), update own.
+-- Role can never change after insert (trigger below) — blocks privilege escalation.
 create policy "profiles_select_own" on profiles for select using (auth.uid() = id);
 create policy "profiles_insert_own" on profiles for insert with check (auth.uid() = id);
 create policy "profiles_update_own" on profiles for update using (auth.uid() = id) with check (auth.uid() = id);
 
--- Sponsors: read own sponsor profile
+create function enforce_role_immutable() returns trigger as $$
+begin
+  if new.role is distinct from old.role then
+    raise exception 'role cannot be changed after signup';
+  end if;
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger profiles_enforce_role_immutable
+  before update on profiles
+  for each row execute function enforce_role_immutable();
+
+-- Sponsors: read own sponsor profile; only actual sponsors may create/update one
 create policy "sponsors_select_own" on sponsors for select using (auth.uid() = user_id);
-create policy "sponsors_insert_own" on sponsors for insert with check (auth.uid() = user_id);
-create policy "sponsors_update_own" on sponsors for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "sponsors_insert_own" on sponsors for insert with check (
+  auth.uid() = user_id
+  and exists (select 1 from profiles where id = auth.uid() and role = 'sponsor')
+);
+create policy "sponsors_update_own" on sponsors for update using (
+  auth.uid() = user_id
+  and exists (select 1 from profiles where id = auth.uid() and role = 'sponsor')
+) with check (
+  auth.uid() = user_id
+  and exists (select 1 from profiles where id = auth.uid() and role = 'sponsor')
+);
 
 -- Events: organizers CRUD their own; public can read all events (for browsing)
 create policy "events_select_public" on events for select using (true);
-create policy "events_insert_organizer" on events for insert with check (auth.uid() = organizer_id);
-create policy "events_update_organizer" on events for update using (auth.uid() = organizer_id) with check (auth.uid() = organizer_id);
-create policy "events_delete_organizer" on events for delete using (auth.uid() = organizer_id);
+create policy "events_insert_organizer" on events for insert with check (
+  auth.uid() = organizer_id
+  and exists (select 1 from profiles where id = auth.uid() and role = 'organizer')
+);
+create policy "events_update_organizer" on events for update using (
+  auth.uid() = organizer_id
+  and exists (select 1 from profiles where id = auth.uid() and role = 'organizer')
+) with check (
+  auth.uid() = organizer_id
+  and exists (select 1 from profiles where id = auth.uid() and role = 'organizer')
+);
+create policy "events_delete_organizer" on events for delete using (
+  auth.uid() = organizer_id
+  and exists (select 1 from profiles where id = auth.uid() and role = 'organizer')
+);
 
 -- Tiers: event organizer CRUD; public can read tiers of live events
 create policy "tiers_select_public" on sponsorship_tiers for select using (true);
 create policy "tiers_insert_organizer" on sponsorship_tiers for insert with check (
-  exists (select 1 from events e where e.id = sponsorship_tiers.event_id and auth.uid() = e.organizer_id)
+  exists (select 1 from events e join profiles p on p.id = auth.uid()
+    where e.id = sponsorship_tiers.event_id and auth.uid() = e.organizer_id and p.role = 'organizer')
 );
 create policy "tiers_update_organizer" on sponsorship_tiers for update using (
-  exists (select 1 from events e where e.id = sponsorship_tiers.event_id and auth.uid() = e.organizer_id)
+  exists (select 1 from events e join profiles p on p.id = auth.uid()
+    where e.id = sponsorship_tiers.event_id and auth.uid() = e.organizer_id and p.role = 'organizer')
 ) with check (
-  exists (select 1 from events e where e.id = sponsorship_tiers.event_id and auth.uid() = e.organizer_id)
+  exists (select 1 from events e join profiles p on p.id = auth.uid()
+    where e.id = sponsorship_tiers.event_id and auth.uid() = e.organizer_id and p.role = 'organizer')
 );
 create policy "tiers_delete_organizer" on sponsorship_tiers for delete using (
-  exists (select 1 from events e where e.id = sponsorship_tiers.event_id and auth.uid() = e.organizer_id)
+  exists (select 1 from events e join profiles p on p.id = auth.uid()
+    where e.id = sponsorship_tiers.event_id and auth.uid() = e.organizer_id and p.role = 'organizer')
 );
 
 -- Requests: initiator can CRUD own; organizers/sponsors can read related requests
