@@ -57,7 +57,7 @@ export default function Hero() {
   return (
     <section
       ref={root}
-      className="relative flex min-h-svh flex-col justify-center overflow-hidden px-6 pt-24 lg:px-10"
+      className="relative flex min-h-svh flex-col justify-center overflow-hidden px-6 pt-24 pb-20 lg:px-10"
     >
       <div
         aria-hidden
@@ -109,7 +109,7 @@ export default function Hero() {
 
       </div>
 
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 text-bone-dim">
+      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-bone-dim hidden md:block">
         <ArrowDown size={18} className="animate-bounce" />
       </div>
     </section>
