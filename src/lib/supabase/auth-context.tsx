@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { getSupabaseClient } from "@/lib/supabase/client";
-import { fetchMyRole, type UserRole } from "@/lib/supabase/queries";
+import { getBrowserClient } from "@/lib/supabase/client";
+import { fetchMyRoleBrowser, type UserRole } from "@/lib/supabase/queries";
 
 interface AuthUser {
   id: string;
@@ -30,48 +30,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [role, setRole] = useState<UserRole | null>(null);
 
   useEffect(() => {
-    const supabase = getSupabaseClient();
+    const supabase = getBrowserClient();
     if (!supabase) {
-      setLoading(false);
       return;
     }
 
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(({ data }: { data: { user: import("@supabase/supabase-js").User | null } }) => {
       if (data.user) {
         setUser({
           id: data.user.id,
           email: data.user.email || "",
           fullName: data.user.user_metadata?.full_name || "",
         });
-        fetchMyRole(data.user.id).then((r) => {
+        fetchMyRoleBrowser(data.user.id).then((r) => {
           setRole(r);
           setLoading(false);
         });
       } else {
         setLoading(false);
       }
+    }).catch(() => {
+      setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (
+        event: import("@supabase/supabase-js").AuthChangeEvent,
+        session: import("@supabase/supabase-js").Session | null,
+      ) => {
       if (session?.user) {
         setUser({
           id: session.user.id,
           email: session.user.email || "",
           fullName: session.user.user_metadata?.full_name || "",
         });
-        fetchMyRole(session.user.id).then(setRole);
+        fetchMyRoleBrowser(session.user.id).then(setRole);
       } else {
         setUser(null);
         setRole(null);
       }
       setLoading(false);
-    });
+      },
+    );
 
     return () => subscription.unsubscribe();
   }, []);
 
   const signOut = async () => {
-    const supabase = getSupabaseClient();
+    const supabase = getBrowserClient();
     if (supabase) {
       await supabase.auth.signOut();
     }

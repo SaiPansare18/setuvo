@@ -121,7 +121,7 @@ function SponsorDashboard() {
 
 export default function SponsorDashboardPage() {
   return (
-    <RoleGate role="sponsor">
+    <RoleGate allowedRole="sponsor">
       <SmoothScroll />
       <Navbar />
       <SponsorDashboard />

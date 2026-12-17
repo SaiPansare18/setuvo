@@ -1,37 +1,59 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/lib/supabase/auth-context";
-import type { UserRole } from "@/lib/supabase/queries";
 
-export default function RoleGate({ role, children }: { role: UserRole; children: React.ReactNode }) {
-  const { user, loading, role: myRole } = useAuth();
+interface RoleGateProps {
+  children: React.ReactNode;
+  allowedRole: "organizer" | "sponsor";
+  fallback?: React.ReactNode;
+}
+
+export default function RoleGate({ children, allowedRole, fallback }: RoleGateProps) {
+  const { user, role, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (loading) return;
-    if (!user) {
-      router.replace("/auth");
-      return;
+    if (!loading) {
+      if (!user) {
+        router.replace(`/auth?redirectTo=${encodeURIComponent(pathname)}`);
+      } else if (role && role !== allowedRole) {
+        router.replace(`/dashboard/${role}`);
+      }
     }
-    if (myRole && myRole !== role) {
-      router.replace(`/dashboard/${myRole}`);
-    }
-  }, [loading, user, myRole, role, router]);
+  }, [loading, user, role, router, pathname, allowedRole]);
 
-  if (loading || !user) {
+  if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-pulse rounded-full bg-ember" />
+      <div className="flex-1 flex items-center justify-center min-h-[calc(100vh-200px)]">
+        <div className="w-10 h-10 rounded-full border-4 border-ember/20 border-t-ember animate-spin" />
       </div>
     );
   }
 
-  if (myRole && myRole !== role) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-pulse rounded-full bg-ember" />
+  if (!user) {
+    return fallback || (
+      <div className="flex-1 flex items-center justify-center min-h-[calc(100vh-200px)]">
+        <div className="rounded-2xl border border-ink-line bg-ink-soft p-8 text-center">
+          <p className="font-display text-ember">Redirecting…</p>
+          <p className="mt-2 text-sm text-bone-dim">Please sign in to continue.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (role && role !== allowedRole) {
+    return fallback || (
+      <div className="flex-1 flex items-center justify-center min-h-[calc(100vh-200px)]">
+        <div className="rounded-2xl border border-ink-line bg-ink-soft p-8 text-center">
+          <p className="font-display text-ember">Access denied</p>
+          <p className="mt-2 text-sm text-bone-dim">
+            This page is for {allowedRole}s only.{" "}
+            <span className="text-ember">Redirecting to your dashboard…</span>
+          </p>
+        </div>
       </div>
     );
   }

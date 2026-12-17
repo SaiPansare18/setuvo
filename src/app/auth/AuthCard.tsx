@@ -3,12 +3,9 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Building2, Ticket, Check, Mail } from "lucide-react";
-import Navbar from "@/components/navigation/Navbar";
-import Footer from "@/components/ui/Footer";
-import SmoothScroll from "@/components/animations/SmoothScroll";
-import { getSupabaseClient } from "@/lib/supabase/client";
-import { createUserProfile } from "@/lib/supabase/queries";
+import { Building2, Ticket, Check, Mail, Lock } from "lucide-react";
+import { getBrowserClient } from "@/lib/supabase/client";
+import { createUserProfileServer } from "@/lib/supabase/queries";
 import { useAuth } from "@/lib/supabase/auth-context";
 import type { AuthMode } from "@/types";
 
@@ -34,7 +31,7 @@ function SignedInRedirect() {
 export default function AuthCard() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { role: dbRole } = useAuth();
+  const { role: dbRole, user, loading: authLoading } = useAuth();
   const [mode, setMode] = useState<AuthMode>(
     searchParams.get("mode") === "signup" ? "signup" : "signin"
   );
@@ -56,9 +53,9 @@ export default function AuthCard() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const supabase = getSupabaseClient();
+    const supabase = getBrowserClient();
     if (!supabase) {
-      // Demonstration mode — no credentials, so simulate success locally.
+      // Demo mode — no credentials, so simulate success locally.
       setBusy(true);
       window.setTimeout(() => {
         setBusy(false);
@@ -74,7 +71,7 @@ export default function AuthCard() {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { full_name: name, role } },
+        options: { data: { full_name: name } },
       });
       if (error) authError = error.message;
       if (data?.user) {
@@ -96,10 +93,30 @@ export default function AuthCard() {
     }
 
     if (mode === "signup" && createdUserId) {
-      await createUserProfile(createdUserId, name, role);
+      // Check if user already has a role in profiles
+      const profileRole = dbRole;
+      if (profileRole) {
+        // User already has a role, go to dashboard
+        setDone(true);
+      } else {
+        // No role yet (likely Google OAuth user or new email/password user)
+        // Create profile with selected role
+        const ok = await createUserProfileServer(createdUserId, name, role);
+        if (ok) {
+          setDone(true);
+        } else {
+          setErrors({ form: "Failed to create profile. Please try again." });
+        }
+      }
+    } else if (mode === "signin") {
+      // Sign in - check if user has a role
+      if (dbRole) {
+        setDone(true);
+      } else {
+        // No role yet, redirect to onboarding
+        router.push(`/onboarding?redirectTo=${encodeURIComponent("/dashboard")}`);
+      }
     }
-
-    setDone(true);
   };
 
   if (done) {
@@ -112,16 +129,32 @@ export default function AuthCard() {
         <p className="mt-2 text-sm text-bone-dim">
           {mode === "signup"
             ? "Please check your email and verify your account to get started."
-            : "Redirecting to your dashboard would happen here."}
+            : "Redirecting to your dashboard…"}
         </p>
-        <button
-          onClick={() =>
-            router.push(`/dashboard/${dbRole ?? (role === "organizer" ? "organizer" : "sponsor")}`)
-          }
-          className="mt-6 rounded-full bg-ember px-6 py-3 text-sm font-medium text-ink transition-colors hover:bg-ember-soft"
-        >
-          Continue to {dbRole ?? role} dashboard
-        </button>
+        {mode === "signup" && !dbRole && (
+          <button
+            onClick={() => router.push(`/onboarding?redirectTo=${encodeURIComponent("/dashboard")}`)}
+            className="mt-6 rounded-full bg-ember px-6 py-3 text-sm font-medium text-ink transition-colors hover:bg-ember-soft"
+          >
+            Continue to onboarding
+          </button>
+        )}
+        {mode === "signup" && dbRole && (
+          <button
+            onClick={() => router.push(`/dashboard/${dbRole}`)}
+            className="mt-6 rounded-full bg-ember px-6 py-3 text-sm font-medium text-ink transition-colors hover:bg-ember-soft"
+          >
+            Continue to {dbRole} dashboard
+          </button>
+        )}
+        {mode === "signin" && dbRole && (
+          <button
+            onClick={() => router.push(`/dashboard/${dbRole}`)}
+            className="mt-6 rounded-full bg-ember px-6 py-3 text-sm font-medium text-ink transition-colors hover:bg-ember-soft"
+          >
+            Continue to {dbRole} dashboard
+          </button>
+        )}
       </div>
     );
   }
@@ -160,12 +193,13 @@ export default function AuthCard() {
         <div className="mt-6 grid grid-cols-2 gap-3">
           {(
             [
-              { key: "organizer", icon: Ticket, label: "I organize events" },
-              { key: "sponsor", icon: Building2, label: "I sponsor events" },
+              { key: "organizer", icon: Ticket, label: "I organize events", desc: "Create events, manage tiers" },
+              { key: "sponsor", icon: Building2, label: "I sponsor events", desc: "Browse events, send proposals" },
             ] as const
           ).map((r) => (
             <button
               key={r.key}
+              type="button"
               onClick={() => setRole(r.key)}
               className={`flex flex-col items-center gap-2 rounded-2xl border p-5 transition-colors ${
                 role === r.key
@@ -174,7 +208,8 @@ export default function AuthCard() {
               }`}
             >
               <r.icon size={22} className={role === r.key ? "text-ember" : "text-bone-dim"} />
-              <span className="text-sm">{r.label}</span>
+              <span className="text-sm font-medium">{r.label}</span>
+              <span className="text-xs text-bone-dim">{r.desc}</span>
             </button>
           ))}
         </div>
@@ -213,6 +248,13 @@ export default function AuthCard() {
         >
           {busy ? "Working…" : mode === "signin" ? "Sign in" : "Create account"}
         </button>
+        {mode === "signin" && (
+          <p className="text-center text-xs text-bone-dim">
+            <Link href="/auth/reset-password" className="text-ember hover:underline">
+              Forgot password?
+            </Link>
+          </p>
+        )}
         <p className="text-center text-xs text-bone-dim">
           Demo mode — connects to Supabase when credentials are set in .env
         </p>
