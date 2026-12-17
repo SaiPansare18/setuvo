@@ -1,32 +1,43 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getCallbackClient } from "@/lib/supabase/client";
+import { fetchMyRoleBrowser, type UserRole } from "@/lib/supabase/queries";
 
 function CallbackHandler() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
+  const hasExchanged = useRef(false);
 
   useEffect(() => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      setError("Supabase not configured.");
-      return;
-    }
+    if (hasExchanged.current) return;
+    hasExchanged.current = true;
+
+    const supabase = getCallbackClient();
     const code = searchParams.get("code");
-    if (!code) {
-      setError("Missing OAuth code.");
-      return;
-    }
-    supabase.auth
-      .exchangeCodeForSession({ auth_code: code })
-      .then(() => {
-        router.replace("/organizer");
+
+    const exchange = supabase && code
+      ? supabase.auth.exchangeCodeForSession(code)
+      : Promise.reject(new Error(supabase ? "Missing OAuth code." : "Supabase not configured."));
+
+    exchange
+      .then(async ({ data: { user } }: { data: { user: import("@supabase/supabase-js").User | null } }) => {
+        if (user) {
+          const role = await fetchMyRoleBrowser(user.id);
+          if (!role) {
+            // No role yet - redirect to onboarding
+            router.replace(`/onboarding?redirectTo=${encodeURIComponent("/dashboard")}`);
+          } else {
+            router.replace(`/dashboard/${role}`);
+          }
+        } else {
+          router.replace("/auth");
+        }
       })
-      .catch((err) => {
-        setError(err?.message ?? "Authentication failed.");
+      .catch((err: unknown) => {
+        setError((err as Error)?.message ?? "Authentication failed.");
       });
   }, [searchParams, router]);
 

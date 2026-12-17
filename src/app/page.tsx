@@ -8,6 +8,8 @@ import FeaturedEvents from "@/components/sections/FeaturedEvents";
 import ClosingCTA from "@/components/sections/ClosingCTA";
 import SmoothScroll from "@/components/animations/SmoothScroll";
 
+export const instant = false;
+
 export default function Home() {
   return (
     <>
