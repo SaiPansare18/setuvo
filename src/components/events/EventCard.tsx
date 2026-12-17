@@ -7,7 +7,7 @@ import type { Event, EventCategory } from "@/types";
 import { formatINR, formatNumber, formatDate } from "@/lib/utils/format";
 import Reveal from "@/components/animations/Reveal";
 import DaysBadge from "@/components/events/DaysBadge";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getBrowserClient } from "@/lib/supabase/client";
 import {
   addToShortlist,
   removeFromShortlist,
@@ -29,7 +29,7 @@ export default function EventCard({ event, index = 0 }: { event: Event; index?: 
 
   useEffect(() => {
     let cancelled = false;
-    const supabase = getSupabaseClient();
+    const supabase = getBrowserClient();
     if (!supabase) return;
     (async () => {
       const { data: userData } = await supabase.auth.getUser();
@@ -43,7 +43,7 @@ export default function EventCard({ event, index = 0 }: { event: Event; index?: 
   }, [event.id]);
 
   const toggleShortlist = useCallback(async () => {
-    const supabase = getSupabaseClient();
+    const supabase = getBrowserClient();
     if (!supabase) return;
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) return;

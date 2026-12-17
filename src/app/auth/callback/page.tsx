@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useState, useRef } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getCallbackClient } from "@/lib/supabase/client";
-import { fetchMyRole, type UserRole } from "@/lib/supabase/queries";
+import { fetchMyRoleBrowser, type UserRole } from "@/lib/supabase/queries";
 
 function CallbackHandler() {
   const router = useRouter();
@@ -16,38 +16,28 @@ function CallbackHandler() {
     hasExchanged.current = true;
 
     const supabase = getCallbackClient();
-    if (!supabase) {
-      setError("Supabase not configured.");
-      return;
-    }
     const code = searchParams.get("code");
-    if (!code) {
-      setError("Missing OAuth code.");
-      return;
-    }
-    supabase.auth
-      .exchangeCodeForSession(code)
-      .then(async ({ data: { user } }) => {
+
+    const exchange = supabase && code
+      ? supabase.auth.exchangeCodeForSession(code)
+      : Promise.reject(new Error(supabase ? "Missing OAuth code." : "Supabase not configured."));
+
+    exchange
+      .then(async ({ data: { user } }: { data: { user: import("@supabase/supabase-js").User | null } }) => {
         if (user) {
-          let role = await fetchMyRole(user.id);
+          const role = await fetchMyRoleBrowser(user.id);
           if (!role) {
-            const fallback: UserRole =
-              user.user_metadata?.role === "sponsor" ? "sponsor" : "organizer";
-            await supabase.from("profiles").upsert({
-              id: user.id,
-              full_name:
-                user.user_metadata?.full_name || user.email?.split("@")[0] || "User",
-              role: fallback,
-            });
-            role = fallback;
+            // No role yet - redirect to onboarding
+            router.replace(`/onboarding?redirectTo=${encodeURIComponent("/dashboard")}`);
+          } else {
+            router.replace(`/dashboard/${role}`);
           }
-          router.replace(`/dashboard/${role}`);
         } else {
           router.replace("/auth");
         }
       })
-      .catch((err) => {
-        setError(err?.message ?? "Authentication failed.");
+      .catch((err: unknown) => {
+        setError((err as Error)?.message ?? "Authentication failed.");
       });
   }, [searchParams, router]);
 

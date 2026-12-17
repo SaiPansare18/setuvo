@@ -1,6 +1,6 @@
 "use client";
 
-import { getSupabaseClient } from "./supabase/client";
+import { getBrowserClient } from "./supabase/client";
 import type {
   EnquiryInput,
   OrganizerProposalInput,
@@ -52,7 +52,7 @@ function toRequest(r: RequestRow): SponsorshipRequest {
 }
 
 export async function getRequests(): Promise<SponsorshipRequest[]> {
-  const supabase = getSupabaseClient();
+  const supabase = getBrowserClient();
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("sponsorship_requests")
@@ -68,7 +68,7 @@ export async function saveRequest(
   input: OrganizerProposalInput,
   initiatorId: string,
 ): Promise<SponsorshipRequest | null> {
-  const supabase = getSupabaseClient();
+  const supabase = getBrowserClient();
   if (!supabase) return null;
   const { data, error } = await supabase
     .from("sponsorship_requests")
@@ -101,7 +101,7 @@ export async function saveEnquiry(
   input: EnquiryInput,
   initiator: { id: string; sponsorId: string },
 ): Promise<SponsorshipRequest | null> {
-  const supabase = getSupabaseClient();
+  const supabase = getBrowserClient();
   if (!supabase) return null;
   const { data, error } = await supabase
     .from("sponsorship_requests")
@@ -127,7 +127,7 @@ export async function saveEnquiry(
 }
 
 export async function updateRequestStatus(id: string, status: RequestStatus): Promise<void> {
-  const supabase = getSupabaseClient();
+  const supabase = getBrowserClient();
   if (!supabase) return;
   const { error } = await supabase
     .from("sponsorship_requests")

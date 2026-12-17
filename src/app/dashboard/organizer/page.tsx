@@ -186,7 +186,7 @@ function OrganizerDashboard() {
 
 export default function OrganizerDashboardPage() {
   return (
-    <RoleGate role="organizer">
+    <RoleGate allowedRole="organizer">
       <SmoothScroll />
       <Navbar />
       <OrganizerDashboard />

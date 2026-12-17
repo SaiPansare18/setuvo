@@ -13,7 +13,6 @@ import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/ui/Footer";
 import Reveal from "@/components/animations/Reveal";
 import SmoothScroll from "@/components/animations/SmoothScroll";
-import { getSupabaseClient } from "@/lib/supabase/client";
 import { createEvent, createTier } from "@/lib/supabase/queries";
 import type { EventCategory, OrganizeIntakeInput } from "@/types";
 import { useAuth } from "@/lib/supabase/auth-context";
@@ -129,7 +128,7 @@ function IntakeForm() {
       });
 
       setSent(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to create event:", err);
       console.error("Error type:", typeof err);
       console.error("Error keys:", err ? Object.keys(err) : "null");
@@ -265,7 +264,7 @@ function IntakeForm() {
 
 export default function OrganizerPage() {
   return (
-    <RoleGate role="organizer">
+    <RoleGate allowedRole="organizer">
       <SmoothScroll />
       <Navbar />
       <main className="flex-1 pt-28">

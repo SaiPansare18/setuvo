@@ -13,7 +13,7 @@ import {
   Send,
 } from "lucide-react";
 import { getEventBySlug } from "@/lib/supabase/queries";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getBrowserClient } from "@/lib/supabase/client";
 import { getMySponsorProfile } from "@/lib/supabase/queries";
 import { saveEnquiry } from "@/lib/requests";
 import type { Event, SponsorshipTier } from "@/types";
@@ -43,9 +43,9 @@ function EnquiryForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
-    const supabase = getSupabaseClient();
+    const supabase = getBrowserClient();
     if (!supabase) return;
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(({ data }: { data: { user: import("@supabase/supabase-js").User | null } }) => {
       const user = data.user;
       if (!user) return;
       const meta = user.user_metadata || {};
@@ -72,7 +72,7 @@ function EnquiryForm({
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const supabase = getSupabaseClient();
+    const supabase = getBrowserClient();
     if (!supabase) {
       setSubmitError("Not connected to the server. Please refresh and try again.");
       return;
