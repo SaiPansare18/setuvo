@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getCallbackClient } from "@/lib/supabase/client";
 import { fetchMyRole, type UserRole } from "@/lib/supabase/queries";
 
 function CallbackHandler() {
@@ -15,7 +15,7 @@ function CallbackHandler() {
     if (hasExchanged.current) return;
     hasExchanged.current = true;
 
-    const supabase = getSupabaseClient();
+    const supabase = getCallbackClient();
     if (!supabase) {
       setError("Supabase not configured.");
       return;

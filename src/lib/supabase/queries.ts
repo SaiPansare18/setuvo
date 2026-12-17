@@ -240,7 +240,7 @@ export async function createUserProfile(
 ): Promise<boolean> {
   const supabase = getSupabaseClient();
   if (!supabase) return false;
-  const { error } = await supabase.from("profiles").insert({
+  const { error } = await supabase.from("profiles").upsert({
     id: userId,
     full_name: fullName,
     role,
