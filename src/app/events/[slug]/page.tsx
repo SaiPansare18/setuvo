@@ -13,7 +13,7 @@ import {
   Send,
 } from "lucide-react";
 import { getEventBySlug } from "@/lib/supabase/queries";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { getBrowserClient } from "@/lib/supabase/client";
 import { getMySponsorProfile } from "@/lib/supabase/queries";
 import { saveEnquiry } from "@/lib/requests";
 import type { Event, SponsorshipTier } from "@/types";
@@ -23,6 +23,7 @@ import Reveal from "@/components/animations/Reveal";
 import SmoothScroll from "@/components/animations/SmoothScroll";
 import DaysBadge from "@/components/events/DaysBadge";
 import { formatINR, formatNumber, formatDate } from "@/lib/utils/format";
+import { useAuth } from "@/lib/supabase/auth-context";
 
 function EnquiryForm({
   tiers,
@@ -42,9 +43,9 @@ function EnquiryForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
-    const supabase = getSupabaseClient();
+    const supabase = getBrowserClient();
     if (!supabase) return;
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(({ data }: { data: { user: import("@supabase/supabase-js").User | null } }) => {
       const user = data.user;
       if (!user) return;
       const meta = user.user_metadata || {};
@@ -71,7 +72,7 @@ function EnquiryForm({
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const supabase = getSupabaseClient();
+    const supabase = getBrowserClient();
     if (!supabase) {
       setSubmitError("Not connected to the server. Please refresh and try again.");
       return;
@@ -251,6 +252,7 @@ function EventDetailContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
+  const { role } = useAuth();
   const [event, setEvent] = useState<Event | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -467,7 +469,21 @@ function EventDetailContent({
             </div>
 
             <div className="lg:sticky lg:top-24 lg:self-start">
-              {openTiers.length > 0 ? (
+              {role && role !== "sponsor" ? (
+                <div className="rounded-2xl border border-dashed border-ink-line p-8 text-center">
+                  <p className="font-display text-xl">Sponsors only.</p>
+                  <p className="mt-2 text-sm text-bone-dim">
+                    Sign in as a sponsor to enquire about {event.title}&apos;s
+                    tiers.
+                  </p>
+                  <Link
+                    href="/auth"
+                    className="mt-6 inline-block rounded-full bg-ember px-6 py-2.5 text-sm text-ink transition-colors hover:bg-ember-soft"
+                  >
+                    Sign in
+                  </Link>
+                </div>
+              ) : openTiers.length > 0 ? (
                 <EnquiryForm
                   tiers={openTiers}
                   event={{

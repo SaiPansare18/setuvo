@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAuth } from "@/lib/supabase/auth-context";
 
-const links = [
+const signedOutLinks = [
   { href: "/events", label: "Events" },
   { href: "/sponsors", label: "Discover Sponsors" },
   { href: "/organizer", label: "For Organizers" },
@@ -12,10 +13,26 @@ const links = [
   { href: "/requests", label: "Requests" },
 ];
 
+const roleLinks: Record<string, { href: string; label: string }[]> = {
+  organizer: [
+    { href: "/dashboard/organizer", label: "Dashboard" },
+    { href: "/sponsors", label: "Discover Sponsors" },
+    { href: "/requests", label: "Requests" },
+  ],
+  sponsor: [
+    { href: "/dashboard/sponsor", label: "Dashboard" },
+    { href: "/events", label: "Events" },
+    { href: "/requests", label: "Requests" },
+  ],
+};
+
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const { user, loading, role, signOut } = useAuth();
+
+  const links = user && role ? roleLinks[role] : signedOutLinks;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -25,6 +42,33 @@ export default function Navbar() {
   }, []);
 
   const closeMenu = () => setOpen(false);
+
+  const handleSignOut = async () => {
+    closeMenu();
+    await signOut();
+  };
+
+  const account = loading ? null : user ? (
+    <div className="flex items-center gap-3">
+      <span className="max-w-40 truncate text-sm text-bone">
+        {user.email}
+      </span>
+      <button
+        onClick={handleSignOut}
+        className="rounded-full bg-ember px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-bone"
+      >
+        Sign out
+      </button>
+    </div>
+  ) : (
+    <Link
+      href="/auth"
+      onClick={closeMenu}
+      className="rounded-full bg-bone px-5 py-2 text-sm font-medium text-ink transition-colors hover:bg-ember"
+    >
+      Sign in
+    </Link>
+  );
 
   return (
     <header
@@ -47,18 +91,12 @@ export default function Navbar() {
               className={`text-sm transition-colors hover:text-bone ${
                 pathname.startsWith(l.href) ? "text-bone" : "text-bone-dim"
               }`}
-            onClick={closeMenu}
+              onClick={closeMenu}
             >
               {l.label}
             </Link>
           ))}
-          <Link
-            href="/auth"
-            onClick={closeMenu}
-            className="rounded-full bg-bone px-5 py-2 text-sm font-medium text-ink transition-colors hover:bg-ember"
-          >
-            Sign in
-          </Link>
+          {account}
         </div>
 
         <button
@@ -96,13 +134,7 @@ export default function Navbar() {
               {l.label}
             </Link>
           ))}
-          <Link
-            href="/auth"
-            onClick={closeMenu}
-            className="mt-2 rounded-full bg-bone px-5 py-2.5 text-center text-sm font-medium text-ink"
-          >
-            Sign in
-          </Link>
+          <div className="mt-2">{account}</div>
         </div>
       </div>
     </header>

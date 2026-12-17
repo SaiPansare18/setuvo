@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   Megaphone,
@@ -13,9 +13,10 @@ import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/ui/Footer";
 import Reveal from "@/components/animations/Reveal";
 import SmoothScroll from "@/components/animations/SmoothScroll";
-import { getSupabaseClient } from "@/lib/supabase/client";
 import { createEvent, createTier } from "@/lib/supabase/queries";
 import type { EventCategory, OrganizeIntakeInput } from "@/types";
+import { useAuth } from "@/lib/supabase/auth-context";
+import RoleGate from "@/components/auth/RoleGate";
 
 const CATEGORIES: EventCategory[] = [
   "music",
@@ -61,47 +62,7 @@ function IntakeForm() {
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [user, setUser] = useState<{ id: string; email: string; fullName: string } | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
-
-  useEffect(() => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      setAuthChecked(true);
-      return;
-    }
-
-    // Check initial session
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setUser({
-          id: data.user.id,
-          email: data.user.email || "",
-          fullName: data.user.user_metadata?.full_name || "",
-        });
-      }
-      setAuthChecked(true);
-    });
-
-    // Listen for auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-        if (session?.user) {
-          setUser({
-            id: session.user.id,
-            email: session.user.email || "",
-            fullName: session.user.user_metadata?.full_name || "",
-          });
-        }
-        setAuthChecked(true);
-      } else if (event === "SIGNED_OUT") {
-        setUser(null);
-        setAuthChecked(true);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
+  const { user, loading } = useAuth();
 
   const set = (key: keyof OrganizeIntakeInput, value: string | number) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -122,11 +83,6 @@ function IntakeForm() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      setSubmitError("Not connected to the server. Please refresh and try again.");
-      return;
-    }
     if (!user) {
       setSubmitError("Please sign in with an organizer account to list your event.");
       return;
@@ -172,17 +128,24 @@ function IntakeForm() {
       });
 
       setSent(true);
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to create event:", err);
+      console.error("Error type:", typeof err);
+      console.error("Error keys:", err ? Object.keys(err) : "null");
+      console.error("Error message:", err?.message);
+      console.error("Error details:", err?.details);
+      console.error("Error hint:", err?.hint);
+      console.error("Error code:", err?.code);
       setSubmitError(
         err instanceof Error
           ? `Could not publish your event: ${err.message}`
-          : "Could not publish your event. Please try again.",
+          : err?.message || "Could not publish your event. Please try again.",
       );
     } finally {
       setSending(false);
     }
   };
+
 
   if (sent) {
     return (
@@ -288,7 +251,7 @@ function IntakeForm() {
         {submitError && (
           <p className="sm:col-span-2 text-center text-xs text-rose-400">{submitError}</p>
         )}
-        {authChecked && !user && (
+        {!loading && !user && (
           <p className="sm:col-span-2 text-center text-xs text-bone-dim">
             <Link href="/auth" className="text-ember-soft underline">Sign in</Link>{" "}
             with an organizer account to publish — submissions require it.
@@ -301,7 +264,7 @@ function IntakeForm() {
 
 export default function OrganizerPage() {
   return (
-    <>
+    <RoleGate allowedRole="organizer">
       <SmoothScroll />
       <Navbar />
       <main className="flex-1 pt-28">
@@ -361,6 +324,6 @@ export default function OrganizerPage() {
         </div>
       </main>
       <Footer />
-    </>
+    </RoleGate>
   );
 }
