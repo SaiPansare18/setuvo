@@ -252,7 +252,7 @@ function EventDetailContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const { role } = useAuth();
+  const { user } = useAuth();
   const [event, setEvent] = useState<Event | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -469,7 +469,7 @@ function EventDetailContent({
             </div>
 
             <div className="lg:sticky lg:top-24 lg:self-start">
-              {role && role !== "sponsor" ? (
+              {user ? (
                 <div className="rounded-2xl border border-dashed border-ink-line p-8 text-center">
                   <p className="font-display text-xl">Sponsors only.</p>
                   <p className="mt-2 text-sm text-bone-dim">

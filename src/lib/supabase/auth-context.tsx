@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/client";
-import { fetchMyRoleBrowser, type UserRole } from "@/lib/supabase/queries";
 
 interface AuthUser {
   id: string;
@@ -13,21 +12,18 @@ interface AuthUser {
 interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
-  role: UserRole | null;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
-  role: null,
   signOut: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [role, setRole] = useState<UserRole | null>(null);
 
   useEffect(() => {
     const supabase = getBrowserClient();
@@ -42,13 +38,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: data.user.email || "",
           fullName: data.user.user_metadata?.full_name || "",
         });
-        fetchMyRoleBrowser(data.user.id).then((r) => {
-          setRole(r);
-          setLoading(false);
-        });
       } else {
-        setLoading(false);
+        setUser(null);
       }
+      setLoading(false);
     }).catch(() => {
       setLoading(false);
     });
@@ -64,10 +57,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: session.user.email || "",
           fullName: session.user.user_metadata?.full_name || "",
         });
-        fetchMyRoleBrowser(session.user.id).then(setRole);
       } else {
         setUser(null);
-        setRole(null);
       }
       setLoading(false);
       },
@@ -82,11 +73,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await supabase.auth.signOut();
     }
     setUser(null);
-    setRole(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, role, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signOut }}>
       {children}
     </AuthContext.Provider>
   );

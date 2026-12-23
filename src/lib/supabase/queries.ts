@@ -249,56 +249,9 @@ export async function getSponsorBySlug(slug: string): Promise<Sponsor | null> {
 }
 
 // ============================================
-// Auth-related types
-// ============================================
-
-export type UserRole = 'organizer' | 'sponsor'
-
-// ============================================
 // Server-side helpers (using service role for admin ops)
 // These MUST only be called from Server Components, Server Actions, or Route Handlers
 // ============================================
-
-export async function fetchMyRoleServer(userId: string): Promise<UserRole | null> {
-  const supabase = await createServerSupabaseClient()
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', userId)
-    .maybeSingle()
-  if (error || !data) return null
-  return (data.role as UserRole) || null
-}
-
-export async function createUserProfileServer(
-  userId: string,
-  fullName: string,
-  role: UserRole
-): Promise<boolean> {
-  const supabase = createServiceRoleClient()
-  const { error } = await supabase.from('profiles').upsert({
-    id: userId,
-    full_name: fullName,
-    role,
-  })
-  if (error) {
-    console.error('Failed to create profile:', error)
-    return false
-  }
-  return true
-}
-
-export async function fetchMyRoleBrowser(userId: string): Promise<UserRole | null> {
-  const supabase = getBrowserClient()
-  if (!supabase) return null
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', userId)
-    .maybeSingle()
-  if (error || !data) return null
-  return (data.role as UserRole) || null
-}
 
 // ============================================
 // Event management (organizer only - RLS enforced)
