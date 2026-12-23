@@ -16,7 +16,19 @@ export default function Navbar() {
         {!loading && (
           <div className="flex items-center gap-4">
             {user ? (
-              <span className="text-sm text-bone-dim">Signed in</span>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-bone-dim">Signed in</span>
+                <Link
+                  href="/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                  }}
+                  className="rounded-full bg-ember/10 px-3 py-1 text-xs text-ember font-medium transition-colors hover:bg-ember/20"
+                  style={{ cursor: "pointer" }}
+                >
+                  Sign out
+                </Link>
+              </div>
             ) : (
               <Link
                 href="/auth"
