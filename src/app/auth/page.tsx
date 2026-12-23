@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { getBrowserClient } from "@/lib/supabase/client";
@@ -8,6 +8,19 @@ import { getBrowserClient } from "@/lib/supabase/client";
 export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [year, setYear] = useState(
+    typeof document !== "undefined"
+      ? new Date().getFullYear()
+      : new Intl.DateTimeFormat("en", { year: "numeric" }).format()
+  );
+
+  useEffect(() => {
+    const updateYear = () =>
+      setYear(new Intl.DateTimeFormat("en", { year: "numeric" }).format());
+    updateYear();
+    const interval = setInterval(updateYear, 1000 * 60 * 60 * 24 * 365);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
@@ -96,7 +109,7 @@ export default function AuthPage() {
                 />
                 <path
                   fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
                 />
                 <path
                   fill="#EA4335"
@@ -115,7 +128,7 @@ export default function AuthPage() {
 
       {/* Footer */}
       <footer className="max-w-7xl mx-auto w-full text-center text-xs text-bone-dim">
-        &copy; {new Date().getFullYear()} SETUVO. All rights reserved.
+        &copy; {year} SETUVO. All rights reserved.
       </footer>
     </div>
   );
