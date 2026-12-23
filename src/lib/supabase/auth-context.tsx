@@ -70,7 +70,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     const supabase = getBrowserClient();
     if (supabase) {
-      await supabase.auth.signOut();
+      // Sign out with local scope to clear current session, then redirect
+      await supabase.auth.signOut({ scope: "local" });
     }
     // Redirect to landing page after sign out
     window.location.href = "/";
