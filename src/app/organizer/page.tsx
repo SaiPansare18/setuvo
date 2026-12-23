@@ -16,7 +16,6 @@ import SmoothScroll from "@/components/animations/SmoothScroll";
 import { createEvent, createTier } from "@/lib/supabase/queries";
 import type { EventCategory, OrganizeIntakeInput } from "@/types";
 import { useAuth } from "@/lib/supabase/auth-context";
-import RoleGate from "@/components/auth/RoleGate";
 
 const CATEGORIES: EventCategory[] = [
   "music",
@@ -128,18 +127,15 @@ function IntakeForm() {
       });
 
       setSent(true);
-    } catch (err: unknown) {
+    } catch (err) {
       console.error("Failed to create event:", err);
       console.error("Error type:", typeof err);
       console.error("Error keys:", err ? Object.keys(err) : "null");
-      console.error("Error message:", err?.message);
-      console.error("Error details:", err?.details);
-      console.error("Error hint:", err?.hint);
-      console.error("Error code:", err?.code);
+      const errorMessage = err instanceof Error ? err.message : String(err);
       setSubmitError(
         err instanceof Error
           ? `Could not publish your event: ${err.message}`
-          : err?.message || "Could not publish your event. Please try again.",
+          : "Could not publish your event. Please try again.",
       );
     } finally {
       setSending(false);
@@ -264,7 +260,7 @@ function IntakeForm() {
 
 export default function OrganizerPage() {
   return (
-    <RoleGate allowedRole="organizer">
+    <div>
       <SmoothScroll />
       <Navbar />
       <main className="flex-1 pt-28">
@@ -324,6 +320,6 @@ export default function OrganizerPage() {
         </div>
       </main>
       <Footer />
-    </RoleGate>
+    </div>
   );
 }

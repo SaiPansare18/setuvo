@@ -307,7 +307,7 @@ function SponsorProfileContent({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const { role } = useAuth();
+  const { user } = useAuth();
   const [sponsor, setSponsor] = useState<Sponsor | null>(null);
   const [loading, setLoading] = useState(true);
   const [sent, setSent] = useState(false);
@@ -460,7 +460,7 @@ function SponsorProfileContent({
             </div>
 
             <div className="lg:sticky lg:top-24 lg:self-start">
-              {role && role !== "organizer" ? (
+              {user ? (
                 <div className="rounded-2xl border border-dashed border-ink-line p-8 text-center">
                   <p className="font-display text-xl">
                     Organizers only.

@@ -3,7 +3,6 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getCallbackClient } from "@/lib/supabase/client";
-import { fetchMyRoleBrowser, type UserRole } from "@/lib/supabase/queries";
 
 function CallbackHandler() {
   const router = useRouter();
@@ -23,15 +22,10 @@ function CallbackHandler() {
       : Promise.reject(new Error(supabase ? "Missing OAuth code." : "Supabase not configured."));
 
     exchange
-      .then(async ({ data: { user } }: { data: { user: import("@supabase/supabase-js").User | null } }) => {
+      .then(({ data: { user } }: { data: { user: import("@supabase/supabase-js").User | null } }) => {
         if (user) {
-          const role = await fetchMyRoleBrowser(user.id);
-          if (!role) {
-            // No role yet - redirect to onboarding
-            router.replace(`/onboarding?redirectTo=${encodeURIComponent("/dashboard")}`);
-          } else {
-            router.replace(`/dashboard/${role}`);
-          }
+          // No role fetch - redirect to onboarding to select role
+          router.replace(`/onboarding?redirectTo=${encodeURIComponent("/dashboard")}`);
         } else {
           router.replace("/auth");
         }

@@ -6,7 +6,6 @@ import type { RequestStatus, SponsorshipRequest } from "@/types";
 import type { Event } from "@/types";
 import { getShortlistedEvents, getMyRequests } from "@/lib/supabase/queries";
 import { updateRequestStatus } from "@/lib/requests";
-import RoleGate from "@/components/auth/RoleGate";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/ui/Footer";
 import Reveal from "@/components/animations/Reveal";
@@ -121,11 +120,11 @@ function SponsorDashboard() {
 
 export default function SponsorDashboardPage() {
   return (
-    <RoleGate allowedRole="sponsor">
+    <div>
       <SmoothScroll />
       <Navbar />
       <SponsorDashboard />
       <Footer />
-    </RoleGate>
+    </div>
   );
 }

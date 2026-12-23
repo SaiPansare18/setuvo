@@ -5,7 +5,6 @@ import Link from "next/link";
 import type { Event, RequestStatus, SponsorshipRequest } from "@/types";
 import { getMyEvents, setEventStatus, getMyRequests } from "@/lib/supabase/queries";
 import { updateRequestStatus } from "@/lib/requests";
-import RoleGate from "@/components/auth/RoleGate";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/ui/Footer";
 import Reveal from "@/components/animations/Reveal";
@@ -186,11 +185,11 @@ function OrganizerDashboard() {
 
 export default function OrganizerDashboardPage() {
   return (
-    <RoleGate allowedRole="organizer">
+    <div>
       <SmoothScroll />
       <Navbar />
       <OrganizerDashboard />
       <Footer />
-    </RoleGate>
+    </div>
   );
 }

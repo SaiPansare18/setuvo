@@ -1,264 +1,62 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { Building2, Ticket, Check, Mail, Lock } from "lucide-react";
 import { getBrowserClient } from "@/lib/supabase/client";
-import { createUserProfileServer } from "@/lib/supabase/queries";
-import { useAuth } from "@/lib/supabase/auth-context";
-import type { AuthMode } from "@/types";
-
-function SignedInRedirect() {
-  const { user, role, loading } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!loading && user && role) {
-      router.replace(`/dashboard/${role}`);
-    }
-  }, [loading, user, role, router]);
-
-  if (loading || !user || !role) return null;
-  return (
-    <div className="rounded-2xl border border-ink-line bg-ink-soft p-8 text-center">
-      <p className="font-display text-ember">Already signed in…</p>
-      <p className="mt-2 text-sm text-bone-dim">Taking you to your dashboard.</p>
-    </div>
-  );
-}
 
 export default function AuthCard() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { role: dbRole, user, loading: authLoading } = useAuth();
-  const [mode, setMode] = useState<AuthMode>(
-    searchParams.get("mode") === "signup" ? "signup" : "signin"
-  );
-  const [role, setRole] = useState<"organizer" | "sponsor">("organizer");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [done, setDone] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const next: Record<string, string> = {};
-    if (!name.trim() && mode === "signup") next.name = "Required.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      next.email = "Enter a valid email.";
-    if (password.length < 8) next.password = "At least 8 characters.";
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
-
+  // Handle Google OAuth sign-in
+  const handleGoogleSignIn = async () => {
     const supabase = getBrowserClient();
-    if (!supabase) {
-      // Demo mode — no credentials, so simulate success locally.
-      setBusy(true);
-      window.setTimeout(() => {
-        setBusy(false);
-        setDone(true);
-      }, 600);
-      return;
-    }
+    if (!supabase) return;
 
-    setBusy(true);
-    let authError: string | null = null;
-    let createdUserId: string | null = null;
-    if (mode === "signup") {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { full_name: name } },
-      });
-      if (error) authError = error.message;
-      if (data?.user) {
-        createdUserId = data.user.id;
-      }
-    } else {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) {
-        authError = error.message;
-      } else if (!data.session) {
-        authError = "Could not start session. Check your credentials.";
-      }
-    }
-    setBusy(false);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        queryParams: {
+          access_type: "offline",
+          prompt: "select_account",
+        },
+      },
+    });
 
-    if (authError) {
-      setErrors({ form: authError });
-      return;
-    }
-
-    if (mode === "signup" && createdUserId) {
-      // Check if user already has a role in profiles
-      const profileRole = dbRole;
-      if (profileRole) {
-        // User already has a role, go to dashboard
-        setDone(true);
-      } else {
-        // No role yet (likely Google OAuth user or new email/password user)
-        // Create profile with selected role
-        const ok = await createUserProfileServer(createdUserId, name, role);
-        if (ok) {
-          setDone(true);
-        } else {
-          setErrors({ form: "Failed to create profile. Please try again." });
-        }
-      }
-    } else if (mode === "signin") {
-      // Sign in - check if user has a role
-      if (dbRole) {
-        setDone(true);
-      } else {
-        // No role yet, redirect to onboarding
-        router.push(`/onboarding?redirectTo=${encodeURIComponent("/dashboard")}`);
-      }
+    if (error) {
+      // Handle error
     }
   };
 
-  if (done) {
-    return (
-      <div className="rounded-2xl border border-ember/40 bg-ember/10 p-8 text-center">
-        <Check size={32} className="mx-auto text-ember" />
-        <p className="font-display mt-4 text-2xl">
-          {mode === "signup" ? "Account created." : "Signed in."}
-        </p>
-        <p className="mt-2 text-sm text-bone-dim">
-          {mode === "signup"
-            ? "Please check your email and verify your account to get started."
-            : "Redirecting to your dashboard…"}
-        </p>
-        {mode === "signup" && !dbRole && (
-          <button
-            onClick={() => router.push(`/onboarding?redirectTo=${encodeURIComponent("/dashboard")}`)}
-            className="mt-6 rounded-full bg-ember px-6 py-3 text-sm font-medium text-ink transition-colors hover:bg-ember-soft"
-          >
-            Continue to onboarding
-          </button>
-        )}
-        {mode === "signup" && dbRole && (
-          <button
-            onClick={() => router.push(`/dashboard/${dbRole}`)}
-            className="mt-6 rounded-full bg-ember px-6 py-3 text-sm font-medium text-ink transition-colors hover:bg-ember-soft"
-          >
-            Continue to {dbRole} dashboard
-          </button>
-        )}
-        {mode === "signin" && dbRole && (
-          <button
-            onClick={() => router.push(`/dashboard/${dbRole}`)}
-            className="mt-6 rounded-full bg-ember px-6 py-3 text-sm font-medium text-ink transition-colors hover:bg-ember-soft"
-          >
-            Continue to {dbRole} dashboard
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  const field =
-    "mt-1.5 w-full rounded-xl border border-ink-line bg-ink px-4 py-3 text-sm outline-none placeholder:text-bone-dim/60 focus:border-ember";
-  const label = "text-xs uppercase tracking-widest text-bone-dim";
-  const err = "mt-1 text-xs text-rose-400";
-
   return (
     <div className="rounded-2xl border border-ink-line bg-ink-soft p-8">
-      <div className="grid grid-cols-2 gap-1 rounded-full border border-ink-line p-1">
-        {(["signin", "signup"] as AuthMode[]).map((m) => (
-          <button
-            key={m}
-            onClick={() => setMode(m)}
-            className={`rounded-full py-2.5 text-sm font-medium transition-colors ${
-              mode === m ? "bg-ember text-ink" : "text-bone-dim hover:text-bone"
-            }`}
-          >
-            {m === "signin" ? "Sign in" : "Create account"}
-          </button>
-        ))}
+      <div className="text-center mb-6">
+        <h2 className="font-display text-xl text-bone">Welcome to Setuvo</h2>
+        <p className="mt-1 text-sm text-bone-dim">Sign in or create your account with Google</p>
       </div>
 
-      <div className="relative mt-6">
-        <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t border-ink-line" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-ink-soft px-2 text-bone-dim">or continue with email</span>
-        </div>
-      </div>
-
-      {mode === "signup" && (
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          {(
-            [
-              { key: "organizer", icon: Ticket, label: "I organize events", desc: "Create events, manage tiers" },
-              { key: "sponsor", icon: Building2, label: "I sponsor events", desc: "Browse events, send proposals" },
-            ] as const
-          ).map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              onClick={() => setRole(r.key)}
-              className={`flex flex-col items-center gap-2 rounded-2xl border p-5 transition-colors ${
-                role === r.key
-                  ? "border-ember bg-ember/10"
-                  : "border-ink-line hover:border-bone-dim"
-              }`}
-            >
-              <r.icon size={22} className={role === r.key ? "text-ember" : "text-bone-dim"} />
-              <span className="text-sm font-medium">{r.label}</span>
-              <span className="text-xs text-bone-dim">{r.desc}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <form onSubmit={submit} noValidate className="mt-6 space-y-4">
-        {mode === "signup" && (
-          <div>
-            <label htmlFor="aName" className={label}>Full name</label>
-            <input id="aName" className={field} value={name}
-              onChange={(e) => setName(e.target.value)} />
-            {errors.name && <p className={err}>{errors.name}</p>}
-          </div>
-        )}
-        <div>
-          <label htmlFor="aEmail" className={label}>Email</label>
-          <input id="aEmail" type="email" className={field} value={email}
-            onChange={(e) => setEmail(e.target.value)} />
-          {errors.email && <p className={err}>{errors.email}</p>}
-        </div>
-        <div>
-          <label htmlFor="aPass" className={label}>Password</label>
-          <input id="aPass" type="password" className={field} value={password}
-            onChange={(e) => setPassword(e.target.value)} />
-          {errors.password && <p className={err}>{errors.password}</p>}
-        </div>
-        {errors.form && (
-          <p className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-center text-xs text-rose-400">
-            {errors.form}
-          </p>
-        )}
+      <div className="space-y-4">
         <button
-          type="submit"
-          disabled={busy}
-          className="w-full rounded-full bg-ember py-3.5 font-medium text-ink transition-colors hover:bg-ember-soft disabled:opacity-50"
+          type="button"
+          onClick={handleGoogleSignIn}
+          className="w-full rounded-full bg-bone py-3.5 px-6 font-medium text-ink transition-colors hover:bg-bone-dim flex items-center justify-center gap-3 border border-ink-line shadow-sm"
         >
-          {busy ? "Working…" : mode === "signin" ? "Sign in" : "Create account"}
+          <svg className="w-5 h-5" viewBox="0 0 24 24">
+            <path
+              fill="#4285F4"
+              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+            />
+          </svg>
+          Continue with Google
         </button>
-        {mode === "signin" && (
-          <p className="text-center text-xs text-bone-dim">
-            <Link href="/auth/reset-password" className="text-ember hover:underline">
-              Forgot password?
-            </Link>
-          </p>
-        )}
-        <p className="text-center text-xs text-bone-dim">
-          Demo mode — connects to Supabase when credentials are set in .env
-        </p>
-      </form>
+      </div>
     </div>
   );
 }

@@ -13,26 +13,19 @@ const signedOutLinks = [
   { href: "/requests", label: "Requests" },
 ];
 
-const roleLinks: Record<string, { href: string; label: string }[]> = {
-  organizer: [
-    { href: "/dashboard/organizer", label: "Dashboard" },
-    { href: "/sponsors", label: "Discover Sponsors" },
-    { href: "/requests", label: "Requests" },
-  ],
-  sponsor: [
-    { href: "/dashboard/sponsor", label: "Dashboard" },
-    { href: "/events", label: "Events" },
-    { href: "/requests", label: "Requests" },
-  ],
-};
-
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
-  const { user, loading, role, signOut } = useAuth();
+  const { user, loading, signOut } = useAuth();
 
-  const links = user && role ? roleLinks[role] : signedOutLinks;
+  const links = [
+  { href: "/events", label: "Events" },
+  { href: "/sponsors", label: "Discover Sponsors" },
+  { href: "/organizer", label: "For Organizers" },
+  { href: "/sponsor", label: "For Sponsors" },
+  { href: "/requests", label: "Requests" },
+];
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
