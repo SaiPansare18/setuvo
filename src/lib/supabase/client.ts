@@ -85,7 +85,7 @@ export function getCallbackClient(): SupabaseClient | null {
   return createBrowserClient(url, anonKey, {
     auth: {
       detectSessionInUrl: false,
-      persistSession: false,
+      persistSession: true,
       autoRefreshToken: false,
       flowType: 'pkce',
     },
