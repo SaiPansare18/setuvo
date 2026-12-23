@@ -4,10 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { useAuth } from "@/lib/supabase/auth-context";
-import Link from "next/link";
 import { getEvents } from "@/lib/supabase/queries";
-import Navbar from "@/components/navigation/Navbar";
-import Footer from "@/components/ui/Footer";
 
 function RoleRequestForm({
   requested_role,
@@ -86,12 +83,6 @@ function RoleRequestForm({
           >
             {uploading ? "Submitting…" : "Submit Request"}
           </button>
-          <Link
-            href="/events"
-            className="inline-flex w-full items-center justify-center rounded-full bg-ink/5 px-6 py-3.5 font-medium text-bone-dim transition-colors hover:text-bone"
-          >
-            Cancel
-          </Link>
         </div>
       </form>
     </div>
@@ -153,74 +144,62 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Navbar />
-
-      <main className="mx-auto max-w-7xl px-6 py-12 lg:px-10">
-        <div className="mb-12">
-          <h1 className="font-display text-4xl text-bone mb-4">
-            Discover Events
-          </h1>
-          <p className="text-bone-dim text-lg">
-            Browse upcoming events and apply for a role to get involved.
-          </p>
-        </div>
-
-        {events.length === 0 && (
-          <div className="rounded-2xl border border-ink-line bg-ink-soft p-8 text-center">
-            <p className="text-bone-dim">No events found.</p>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {events.map((event) => (
-            <div
-              key={event.id}
-              className="rounded-2xl border border-ink-line bg-ink-soft p-6 hover:border-ember/40 transition-colors"
-            >
-              <h2 className="font-display text-xl mb-2">{event.title}</h2>
-              <p className="text-bone-dim text-sm">{event.organizer}</p>
+    <div className="min-h-screen bg-ink p-8">
+      <main className="mx-auto max-w-4xl space-y-12">
+        {/* 1. All events listed */}
+        <section>
+          <h2 className="font-display text-2xl text-bone mb-6">Events</h2>
+          {events.length === 0 ? (
+            <div className="rounded-2xl border border-ink-line bg-ink-soft p-8 text-center">
+              <p className="text-bone-dim">No events found.</p>
             </div>
-          ))}
-        </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {events.map((event) => (
+                <div
+                  key={event.id}
+                  className="rounded-2xl border border-ink-line bg-ink-soft p-6 hover:border-ember/40 transition-colors"
+                >
+                  <h3 className="font-display text-lg mb-1">{event.title}</h3>
+                  <p className="text-bone-dim text-sm">{event.organizer}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
-        <div className="mt-12 rounded-2xl border border-ink-line bg-ink-soft p-8 max-w-2xl">
-          <h2 className="font-display text-2xl mb-6">
-            Apply for a Role
-          </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          {/* 2. Apply for Organizer */}
+          <RoleRequestForm
+            requested_role="organizer"
+            onSubmit={(reason) =>
+              (async () => {
+                const supabase = getBrowserClient();
+                if (supabase) {
+                  await supabase
+                    .from("role_requests")
+                    .insert({ profile_id: user!.id, requested_role: "organizer", status: "submitted", reason });
+                }
+              })()
+            }
+          />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <RoleRequestForm
-              requested_role="organizer"
-              onSubmit={(reason) =>
-                (async () => {
-                  const supabase = getBrowserClient();
-                  if (supabase) {
-                    await supabase
-                      .from("role_requests")
-                      .insert({ profile_id: user!.id, requested_role: "organizer", status: "submitted", reason });
-                  }
-                })()
-              }
-            />
-            <RoleRequestForm
-              requested_role="sponsor"
-              onSubmit={(reason) =>
-                (async () => {
-                  const supabase = getBrowserClient();
-                  if (supabase) {
-                    await supabase
-                      .from("role_requests")
-                      .insert({ profile_id: user!.id, requested_role: "sponsor", status: "submitted", reason });
-                  }
-                })()
-              }
-            />
-          </div>
+          {/* 3. Apply for Sponsor */}
+          <RoleRequestForm
+            requested_role="sponsor"
+            onSubmit={(reason) =>
+              (async () => {
+                const supabase = getBrowserClient();
+                if (supabase) {
+                  await supabase
+                    .from("role_requests")
+                    .insert({ profile_id: user!.id, requested_role: "sponsor", status: "submitted", reason });
+                }
+              })()
+            }
+          />
         </div>
       </main>
-
-      <Footer />
     </div>
   );
 }
