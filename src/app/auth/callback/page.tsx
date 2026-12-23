@@ -24,8 +24,7 @@ function CallbackHandler() {
     exchange
       .then(({ data: { user } }: { data: { user: import("@supabase/supabase-js").User | null } }) => {
         if (user) {
-          // No role fetch - redirect to onboarding to select role
-          router.replace(`/onboarding?redirectTo=${encodeURIComponent("/dashboard")}`);
+          router.replace("/dashboard");
         } else {
           router.replace("/auth");
         }
