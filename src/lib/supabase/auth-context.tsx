@@ -72,7 +72,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (supabase) {
       await supabase.auth.signOut();
     }
-    setUser(null);
+    // Redirect to landing page after sign out
+    window.location.href = "/";
   };
 
   return (

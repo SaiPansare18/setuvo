@@ -19,9 +19,9 @@ export default function Navbar() {
               <div className="flex items-center gap-2">
                 <span className="text-sm text-bone-dim">Signed in</span>
                 <Link
-                  href="/"
+                  href="/auth"
                   onClick={(e) => {
-                    e.preventDefault();
+                    e.stopPropagation();
                   }}
                   className="rounded-full bg-ember/10 px-3 py-1 text-xs text-ember font-medium transition-colors hover:bg-ember/20"
                   style={{ cursor: "pointer" }}
