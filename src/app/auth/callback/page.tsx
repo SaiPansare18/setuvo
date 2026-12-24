@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getCallbackClient } from "@/lib/supabase/client";
+import { getBrowserClient } from "@/lib/supabase/client";
 
 function CallbackHandler() {
   const router = useRouter();
@@ -14,22 +14,31 @@ function CallbackHandler() {
     if (hasExchanged.current) return;
     hasExchanged.current = true;
 
-    const supabase = getCallbackClient();
+    const supabase = getBrowserClient();
     const code = searchParams.get("code");
+
+    console.log("[callback] has client:", Boolean(supabase), "has code:", Boolean(code));
 
     const exchange = supabase && code
       ? supabase.auth.exchangeCodeForSession(code)
       : Promise.reject(new Error(supabase ? "Missing OAuth code." : "Supabase not configured."));
 
     exchange
-      .then(({ data: { user } }: { data: { user: import("@supabase/supabase-js").User | null } }) => {
-        if (user) {
-          router.replace("/dashboard");
-        } else {
-          router.replace("/auth");
+      .then(({ data, error }) => {
+        console.log("[callback] exchange result:", { data, error });
+        if (error) {
+          console.error("[callback] exchange error:", error);
+          throw error;
         }
+        if (!data?.user) {
+          console.log("[callback] no user returned");
+          router.replace("/auth");
+          return;
+        }
+        router.replace("/dashboard");
       })
       .catch((err: unknown) => {
+        console.error("[callback] exchange failed:", err);
         setError((err as Error)?.message ?? "Authentication failed.");
       });
   }, [searchParams, router]);
