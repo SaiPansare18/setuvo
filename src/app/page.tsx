@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import Navbar from "@/components/navigation/Navbar";
+import SponsorActions from "@/components/home/SponsorActions";
 import { useAuth } from "@/lib/supabase/auth-context";
 
 export default function LandingPage() {
@@ -42,6 +43,7 @@ export default function LandingPage() {
             >
               Learn More
             </a>
+            <SponsorActions />
           </div>
         </motion.div>
       </section>
