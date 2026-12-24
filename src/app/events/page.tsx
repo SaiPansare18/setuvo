@@ -19,7 +19,7 @@ export default function EventsPage() {
   useEffect(() => {
     Promise.all([getEvents(), userId ? getMyEvents(userId) : Promise.resolve([])])
       .then(([all, own]) => { setLive(all); setMine(own); })
-      .catch(() => setError("Could not load events."));
+      .catch((e) => setError("Could not load events: " + e.message));
   }, [userId, version]);
 
   const publish = (id: string) =>

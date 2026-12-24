@@ -161,7 +161,7 @@ function toRequest(row: RequestRow): SponsorshipRequest {
   }
 }
 
-const EVENT_SELECT = '*, organizer_profile:profiles(full_name)'
+const EVENT_SELECT = '*, organizer_profile:profiles!organizer_id(full_name)'
 
 async function fetchTiersFor(eventIds: string[]): Promise<Map<string, TierRow[]>> {
   const supabase = getBrowserClient()
