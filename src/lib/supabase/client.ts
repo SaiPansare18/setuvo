@@ -76,23 +76,6 @@ export function createServiceRoleClient(): SupabaseClient {
 }
 
 // ============================================
-// Callback client (for OAuth callback page)
-// ============================================
-export function getCallbackClient(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!url || !anonKey) return null
-  return createBrowserClient(url, anonKey, {
-    auth: {
-      detectSessionInUrl: false,
-      persistSession: false,
-      autoRefreshToken: false,
-      flowType: 'pkce',
-    },
-  })
-}
-
-// ============================================
 // Configuration check
 // ============================================
 export const isSupabaseConfigured = () =>

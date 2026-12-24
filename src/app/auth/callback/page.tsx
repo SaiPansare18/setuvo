@@ -4,73 +4,48 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getBrowserClient } from "@/lib/supabase/client";
 
+function Status({ error }: { error?: string | null }) {
+  return (
+    <div className="rounded-2xl border border-ink-line bg-ink-soft p-8 text-center">
+      <p className={`font-display ${error ? "text-rose-400" : "text-ember"}`}>
+        {error ? "Authentication failed" : "Signing in…"}
+      </p>
+      <p className="mt-2 text-sm text-bone-dim">
+        {error ?? "Please wait while we complete your login."}
+      </p>
+    </div>
+  );
+}
+
 function CallbackHandler() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
-  const hasExchanged = useRef(false);
+  const hasChecked = useRef(false);
 
   useEffect(() => {
-    if (hasExchanged.current) return;
-    hasExchanged.current = true;
+    if (hasChecked.current) return;
+    hasChecked.current = true;
 
+    const oauthError = searchParams.get("error_description");
     const supabase = getBrowserClient();
-    const code = searchParams.get("code");
 
-    console.log("[callback] has client:", Boolean(supabase), "has code:", Boolean(code));
-
-    const exchange = supabase && code
-      ? supabase.auth.exchangeCodeForSession(code)
-      : Promise.reject(new Error(supabase ? "Missing OAuth code." : "Supabase not configured."));
-
-    exchange
-      .then(({ data, error }) => {
-        console.log("[callback] exchange result:", { data, error });
-        if (error) {
-          console.error("[callback] exchange error:", error);
-          throw error;
-        }
-        if (!data?.user) {
-          console.log("[callback] no user returned");
-          router.replace("/auth");
-          return;
-        }
-        router.replace("/dashboard");
+    // getSession() waits for the automatic code exchange to finish
+    Promise.resolve(supabase?.auth.getSession())
+      .then((result) => {
+        if (result?.data.session) router.replace("/dashboard");
+        else setError(oauthError ?? result?.error?.message ?? "Sign-in failed. Please try again.");
       })
-      .catch((err: unknown) => {
-        console.error("[callback] exchange failed:", err);
-        setError((err as Error)?.message ?? "Authentication failed.");
-      });
+      .catch(() => setError("Sign-in failed. Please try again."));
   }, [searchParams, router]);
 
-  return (
-    <div className="rounded-2xl border border-ink-line bg-ink-soft p-8 text-center">
-      {error ? (
-        <>
-          <p className="font-display text-rose-400">Authentication failed</p>
-          <p className="mt-2 text-sm text-bone-dim">{error}</p>
-        </>
-      ) : (
-        <>
-          <p className="font-display text-ember">Signing in…</p>
-          <p className="mt-2 text-sm text-bone-dim">Please wait while we complete your login.</p>
-        </>
-      )}
-    </div>
-  );
+  return <Status error={error} />;
 }
 
 export default function AuthCallback() {
   return (
     <main className="flex-1 flex items-center justify-center">
-      <Suspense
-        fallback={
-          <div className="rounded-2xl border border-ink-line bg-ink-soft p-8 text-center">
-            <p className="font-display text-ember">Signing in…</p>
-            <p className="mt-2 text-sm text-bone-dim">Please wait while we complete your login.</p>
-          </div>
-        }
-      >
+      <Suspense fallback={<Status />}>
         <CallbackHandler />
       </Suspense>
     </main>
