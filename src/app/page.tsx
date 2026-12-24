@@ -3,8 +3,11 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import Navbar from "@/components/navigation/Navbar";
+import { useAuth } from "@/lib/supabase/auth-context";
 
 export default function LandingPage() {
+  const { user } = useAuth();
+
   return (
     <div className="min-h-screen bg-ink text-bone relative overflow-hidden">
       <Navbar />
@@ -28,10 +31,10 @@ export default function LandingPage() {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Link
-              href="/auth"
+              href={user ? "/dashboard" : "/auth"}
               className="rounded-full bg-ember px-8 py-4 font-medium text-ink transition-transform hover:scale-105 hover:bg-ember-soft shadow-lg shadow-ember/20"
             >
-              Get Started with Google
+              {user ? "Go to Dashboard" : "Get Started with Google"}
             </Link>
             <a
               href="#how-it-works"
@@ -121,10 +124,10 @@ export default function LandingPage() {
             Join SETUVO today with your Google account and get started in seconds.
           </p>
           <Link
-            href="/auth"
+            href={user ? "/dashboard" : "/auth"}
             className="inline-block rounded-full bg-ember px-8 py-4 font-medium text-ink transition-transform hover:scale-105 hover:bg-ember-soft shadow-xl shadow-ember/20"
           >
-            Sign In / Create Account
+            {user ? "Go to Dashboard" : "Sign In / Create Account"}
           </Link>
         </motion.div>
       </section>

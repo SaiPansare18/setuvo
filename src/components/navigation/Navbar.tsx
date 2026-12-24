@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useAuth } from "@/lib/supabase/auth-context";
 
 export default function Navbar() {
-  const { user, loading } = useAuth();
+  const { user, loading, signOut } = useAuth();
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-ink-line/60 bg-ink/80 backdrop-blur-md">
@@ -18,16 +18,13 @@ export default function Navbar() {
             {user ? (
               <div className="flex items-center gap-2">
                 <span className="text-sm text-bone-dim">Signed in</span>
-                <Link
-                  href="/auth"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                  }}
-                  className="rounded-full bg-ember/10 px-3 py-1 text-xs text-ember font-medium transition-colors hover:bg-ember/20"
-                  style={{ cursor: "pointer" }}
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="cursor-pointer rounded-full bg-ember/10 px-3 py-1 text-xs text-ember font-medium transition-colors hover:bg-ember/20"
                 >
                   Sign out
-                </Link>
+                </button>
               </div>
             ) : (
               <Link
