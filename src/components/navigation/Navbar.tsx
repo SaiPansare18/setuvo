@@ -18,6 +18,9 @@ export default function Navbar() {
             {user ? (
               <div className="flex items-center gap-2">
                 <span className="text-sm text-bone-dim">Signed in</span>
+                <Link href="/events" className="text-sm text-bone-dim hover:text-ember">Events</Link>
+                <Link href="/sponsors" className="text-sm text-bone-dim hover:text-ember">Sponsors</Link>
+                <Link href="/requests" className="text-sm text-bone-dim hover:text-ember">Requests</Link>
                 <button
                   type="button"
                   onClick={signOut}
