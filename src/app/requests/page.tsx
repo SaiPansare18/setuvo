@@ -46,6 +46,7 @@ export default function RequestsPage() {
             <h2 className="font-display text-xl">{r.event_name} → {r.sponsor_name}</h2>
             <p className="text-sm text-bone-dim">From {r.organizer_name} • <span className="text-ember">{r.status}</span></p>
             <p className="text-sm">{r.message}</p>
+            <a href={`/requests/${r.id}`} className="text-sm text-ember">Open chat and agreement</a>
             {r.direction === "organizer_to_sponsor" && r.status === "pending" && brands.includes(r.sponsor_id) && (
               <div className="flex gap-3 pt-2">
                 <button onClick={() => answer(r.id, "accepted")} className="rounded-full bg-ember px-5 py-2 text-sm font-medium text-ink">Accept</button>
