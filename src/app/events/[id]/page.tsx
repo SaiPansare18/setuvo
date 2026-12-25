@@ -58,6 +58,8 @@ export default function EventPage() {
             <p className="whitespace-pre-wrap">{event.description}</p>
           </section>
         )}
+        {event && event.organizer_id === userId && <a href={`/events/${id}/manage`} className="block text-ember">Manage registrations</a>}
+        {event && event.status === "live" && event.organizer_id !== userId && <a href={`/events/${id}/register`} className="inline-block rounded-full bg-ember px-6 py-3 font-medium text-ink">Register</a>}
         {event && brand && event.status === "live" && event.organizer_id !== userId && (
           <form onSubmit={offer} className="rounded-2xl border border-ink-line bg-ink-soft p-6 space-y-3">
             <h2 className="font-display text-2xl">Offer to sponsor as {brand.name}</h2>
