@@ -11,14 +11,14 @@ export default function InvitesPage() {
   const [invites, setInvites] = useState<Invite[]>([]);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
 
   // The database only returns other people's invites to the super admin
   useEffect(() => {
     getBrowserClient()?.from("sponsor_invites").select("*").order("created_at", { ascending: false })
       .then(({ data, error }) => {
         if (error) setError(error.message);
-        else setInvites((data ?? []) as Invite[]);
+        else { setNow(Date.now()); setInvites((data ?? []) as Invite[]); }
       });
   }, [version]);
 

@@ -19,13 +19,13 @@ export default function EventsPage() {
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [today, setToday] = useState("");
   const [version, setVersion] = useState(0);
   const userId = user?.id;
 
   useEffect(() => {
     Promise.all([getEvents(), userId ? getMyEvents(userId) : Promise.resolve([])])
-      .then(([live, own]) => setEvents([...own, ...live.filter((e) => !own.some((o) => o.id === e.id))]))
+      .then(([live, own]) => { setToday(new Date().toLocaleDateString("en-CA")); setEvents([...own, ...live.filter((e) => !own.some((o) => o.id === e.id))]); })
       .catch((e) => setError("Could not load events: " + e.message))
       .finally(() => setLoading(false));
     if (userId) getBrowserClient()?.from("registrations").select("event_id").eq("user_id", userId)
