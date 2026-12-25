@@ -40,6 +40,7 @@ export default function EventsPage() {
           <h3 className="font-display text-xl text-bone mb-2">{e.title}</h3>
           <p className="text-bone-dim text-sm">{e.city} • {e.venue} • {e.date}</p>
           <p className="text-bone-dim text-sm mt-2 line-clamp-3">{e.description}</p>
+          <Link href={`/events/${e.id}`} className="mt-3 block text-sm text-ember">View event</Link>
           {owner && e.status === "draft" && (
             <button onClick={() => publish(e.id)} className="mt-4 rounded-full bg-ember px-5 py-2 text-sm font-medium text-ink hover:bg-ember-soft">
               Publish
