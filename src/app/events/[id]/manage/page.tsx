@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import Navbar from "@/components/navigation/Navbar";
 import { getBrowserClient } from "@/lib/supabase/client";
 
-type Row = { id: string; name: string; email: string; phone: string; college: string; team_name: string | null; members: { name: string; email: string }[]; status: string };
+type Row = { id: string; name: string; email: string; phone: string; college: string; team_name: string | null; members: { name: string; email: string }[]; status: string; answers?: Record<string, string> };
 const field = "rounded-2xl border border-ink-line bg-ink px-4 py-3 text-bone";
 
 export default function ManagePage() {
@@ -62,6 +62,7 @@ export default function ManagePage() {
             <h2 className="font-display text-lg">{r.team_name || r.name} <span className="text-sm text-ember">{r.status}</span></h2>
             <p className="text-sm text-bone-dim">{r.name} • {r.email} • {r.phone} • {r.college}</p>
             {r.members.map((m) => <p key={m.email} className="text-sm text-bone-dim">{m.name} • {m.email}</p>)}
+            {Object.entries(r.answers ?? {}).map(([q, a]) => <p key={q} className="text-sm">{q}: {a}</p>)}
             <div className="flex gap-4 pt-2 text-sm">
               <button onClick={() => decide(r.id, "approved")} className="text-ember">Approve</button>
               <button onClick={() => decide(r.id, "rejected")} className="text-rose-400">Reject</button>
