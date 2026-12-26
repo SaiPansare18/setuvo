@@ -15,6 +15,7 @@ export default function EventsPage() {
   const { user } = useAuth();
   const [events, setEvents] = useState<Event[]>([]);
   const [joined, setJoined] = useState<string[]>([]);
+  const [passed, setPassed] = useState<string[]>([]);
   const [tab, setTab] = useState<(typeof tabs)[number]>("All");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -30,12 +31,14 @@ export default function EventsPage() {
       .finally(() => setLoading(false));
     if (userId) getBrowserClient()?.from("registrations").select("event_id").eq("user_id", userId)
       .then(({ data }) => setJoined(((data ?? []) as { event_id: string }[]).map((r) => r.event_id)));
-  }, [userId, version]);
+    if (userId) getBrowserClient()?.from("passes").select("event_id, email").eq("email", user?.email?.toLowerCase() ?? "")
+      .then(({ data }) => setPassed(((data ?? []) as { event_id: string }[]).map((p) => p.event_id)));
+  }, [userId, user?.email, version]);
 
   const done = (e: Event) => e.status === "closed" || String(e.date) < today;
   const match: Record<(typeof tabs)[number], (e: Event) => boolean> = {
     All: () => true,
-    Joined: (e) => joined.includes(e.id),
+    Joined: (e) => (joined.includes(e.id) || passed.includes(e.id)),
     Upcoming: (e) => !done(e),
     Completed: done,
     Hosted: (e) => e.organizerId === userId,
@@ -98,12 +101,12 @@ export default function EventsPage() {
                     <span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-ink" />
                   </div>
                   <div className="mt-auto flex items-center justify-between gap-3">
-                    <p className="text-xs text-bone-dim">{own ? "Host" : joined.includes(e.id) ? "Registered" : `${e.audience} expected`}</p>
+                    <p className="text-xs text-bone-dim">{own ? "Host" : (joined.includes(e.id) || passed.includes(e.id)) ? "Registered" : `${e.audience} expected`}</p>
                     {own && e.status === "draft" ? (
                       <button onClick={() => publish(e.id)} className="rounded-2xl bg-ember px-5 py-2 text-sm font-medium text-ink">Publish</button>
                     ) : (
-                      <Link href={`/events/${e.id}`} className="rounded-2xl bg-ember px-5 py-2 text-sm font-medium text-ink transition-transform hover:scale-105">
-                        {own ? "Dashboard →" : joined.includes(e.id) || done(e) ? "View →" : "Join event →"}
+                      <Link href={passed.includes(e.id) && !own ? `/events/${e.id}/pass` : `/events/${e.id}`} className="rounded-2xl bg-ember px-5 py-2 text-sm font-medium text-ink transition-transform hover:scale-105">
+                        {own ? "Dashboard →" : (joined.includes(e.id) || passed.includes(e.id)) || done(e) ? "View →" : "Join event →"}
                       </Link>
                     )}
                   </div>

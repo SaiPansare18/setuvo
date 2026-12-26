@@ -148,6 +148,7 @@ export default function EventPage() {
                 </AnimatePresence>
               </div>
               <aside className={`${box} space-y-4`}>
+                {user && !own && <Link href={`/events/${id}/pass`} className="block text-center text-ember">My pass</Link>}
                 {own ? (
                   <>
                     <Link href={`/events/${id}/edit`} className={`${main} block text-center`}>Edit event page</Link>
